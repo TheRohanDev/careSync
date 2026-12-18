@@ -12,6 +12,7 @@
     "ios": "pnpm --filter mobile ios",
     "web": "pnpm --filter mobile web",
     "build:apk": "pnpm --filter mobile build:apk",
+    "build:android": "pnpm --filter mobile build:android",
     "lint": "pnpm --filter mobile lint",
     "typecheck": "pnpm --filter mobile typecheck"
   },
