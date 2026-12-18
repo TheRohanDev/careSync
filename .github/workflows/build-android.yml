@@ -1,0 +1,133 @@
+name: Build Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*'
+    paths:
+      - 'apps/mobile/**'
+      - '.github/workflows/build-android.yml'
+
+jobs:
+  build:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Java JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Setup pnpm
+        uses: pnpm/setup@v3
+        with:
+          version: '11'
+
+      - name: Install mobile dependencies
+        working-directory: apps/mobile
+        run: pnpm install --no-frozen-lockfile --config.confirmModulesPurge=false --config.node-linker=hoisted
+
+      - name: Expo Prebuild (Generate Android native project)
+        working-directory: apps/mobile
+        run: npx expo prebuild --platform android --clean --no-install
+
+      - name: Setup Gradle Cache
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          build-root-directory: apps/mobile/android
+
+      - name: Make Gradle Wrapper Executable
+        working-directory: apps/mobile/android
+        run: chmod +x ./gradlew
+
+      - name: Configure Release Signing (Use debug keystore for preview APK)
+        working-directory: apps/mobile/android
+        run: |
+          sed -i 's/signingConfig signingConfigs.release/signingConfig signingConfigs.debug/g' app/build.gradle || true
+          sed -i 's/signingConfigs {/signingConfigs { release { storeFile file("debug.keystore")\n storePassword "android"\n keyAlias "androiddebugkey"\n keyPassword "android" }/g' app/build.gradle || true
+
+      - name: Build Android Release APKs (Modern, Older & Universal)
+        working-directory: apps/mobile/android
+        run: |
+          mkdir -p ../../release-apks
+
+          echo "🚀 [1/3] Building arm64-v8a (Modern Phones)..."
+          ./gradlew assembleRelease \
+            -PreactNativeArchitectures=arm64-v8a \
+            --parallel --build-cache --no-daemon
+          cp app/build/outputs/apk/release/*.apk ../../release-apks/caresync-arm64-v8a.apk
+          rm -rf app/build/outputs/apk/release/*
+
+          echo "🚀 [2/3] Building armeabi-v7a (Older 32-bit Phones)..."
+          ./gradlew assembleRelease \
+            -PreactNativeArchitectures=armeabi-v7a \
+            --parallel --build-cache --no-daemon
+          cp app/build/outputs/apk/release/*.apk ../../release-apks/caresync-armeabi-v7a.apk
+          rm -rf app/build/outputs/apk/release/*
+
+          echo "🚀 [3/3] Building Universal APK (All Devices & Emulators)..."
+          ./gradlew assembleRelease \
+            --parallel --build-cache --no-daemon
+          cp app/build/outputs/apk/release/*.apk ../../release-apks/caresync-universal.apk
+        env:
+          ANDROID_HOME: ${{ env.ANDROID_HOME }}
+
+      - name: Extract App Version
+        id: app_version
+        run: |
+          VERSION=$(node -p "require('./apps/mobile/app.json').expo.version")
+          BUILD=$(node -p "require('./apps/mobile/app.json').expo.android.versionCode")
+          echo "version=${VERSION}" >> $GITHUB_OUTPUT
+          echo "build=${BUILD}" >> $GITHUB_OUTPUT
+
+      - name: Prepare Standard Versioned APKs
+        run: |
+          VERSION="${{ steps.app_version.outputs.version }}"
+          cd release-apks
+          # Standard open-source naming: AppName-v[version]-[arch]-release.apk
+          cp caresync-arm64-v8a.apk "CareSync-v${VERSION}-arm64-v8a-release.apk"
+          cp caresync-armeabi-v7a.apk "CareSync-v${VERSION}-armeabi-v7a-release.apk"
+          cp caresync-universal.apk "CareSync-v${VERSION}-universal-release.apk"
+          # Canonical permanent default (Universal APK so automatic in-app updates work across all devices)
+          cp caresync-universal.apk caresync.apk
+
+      - name: Upload APK Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: CareSync-Android-APKs
+          path: release-apks/*.apk
+          retention-days: 14
+
+      - name: Publish Direct Download APK Release
+        uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: mobile-latest
+          name: CareSync Mobile v${{ steps.app_version.outputs.version }} (Build ${{ steps.app_version.outputs.build }})
+          body: |
+            ### 📱 CareSync Mobile v${{ steps.app_version.outputs.version }} (Build ${{ steps.app_version.outputs.build }})
+
+            Choose the APK matching your device:
+            * 🌐 **[caresync.apk](https://github.com/${{ github.repository }}/releases/download/mobile-latest/caresync.apk)** — **Universal Default** (Guaranteed compatibility across all Android devices, emulators & in-app updates)
+            * ⚡ **[CareSync-v${{ steps.app_version.outputs.version }}-arm64-v8a-release.apk](https://github.com/${{ github.repository }}/releases/download/mobile-latest/CareSync-v${{ steps.app_version.outputs.version }}-arm64-v8a-release.apk)** — Optimized for modern 64-bit ARM smartphones (smaller download size)
+            * 📱 **[CareSync-v${{ steps.app_version.outputs.version }}-armeabi-v7a-release.apk](https://github.com/${{ github.repository }}/releases/download/mobile-latest/CareSync-v${{ steps.app_version.outputs.version }}-armeabi-v7a-release.apk)** — Older or budget 32-bit ARM phones
+            * 📦 **[CareSync-v${{ steps.app_version.outputs.version }}-universal-release.apk](https://github.com/${{ github.repository }}/releases/download/mobile-latest/CareSync-v${{ steps.app_version.outputs.version }}-universal-release.apk)** — Versioned universal build
+          files: release-apks/*.apk
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
