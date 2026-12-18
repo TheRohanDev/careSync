@@ -1,0 +1,25 @@
+# Dependencies
+node_modules/
+
+# Expo and build output
+.expo/
+dist/
+web-build/
+coverage/
+.turbo/
+.cache/
+build/
+
+# Local environment files
+.env
+.env.*
+!.env.example
+!.env.*.example
+
+# Logs and generated TypeScript files
+*.log
+*.tsbuildinfo
+
+# OS files
+.DS_Store
+Thumbs.db

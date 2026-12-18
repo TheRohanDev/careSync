@@ -1,0 +1,21 @@
+{
+  "name": "care-sync",
+  "version": "1.0.0",
+  "private": true,
+  "workspaces": [
+    "apps/mobile"
+  ],
+  "scripts": {
+    "install:all": "pnpm install",
+    "dev": "pnpm --filter mobile dev",
+    "android": "pnpm --filter mobile android",
+    "ios": "pnpm --filter mobile ios",
+    "web": "pnpm --filter mobile web",
+    "build:apk": "pnpm --filter mobile build:apk",
+    "lint": "pnpm --filter mobile lint",
+    "typecheck": "pnpm --filter mobile typecheck"
+  },
+  "devDependencies": {
+    "prettier": "^3.8.3"
+  }
+}
