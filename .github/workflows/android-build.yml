@@ -23,7 +23,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install
-        working-directory: ./apps/mobile
 
       - name: Generate native Android code
         run: npx expo prebuild --platform android
@@ -52,6 +51,10 @@ jobs:
       - name: Build Android APK (Release)
         run: ./gradlew assembleRelease
         working-directory: ./apps/mobile/android
+        env:
+          ANDROID_HOME: ${{ steps.setup-android.outputs.sdk-path }}
+          SDK_ROOT: ${{ steps.setup-android.outputs.sdk-path }}
+          GRADLE_USER_HOME: ~/.gradle
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
