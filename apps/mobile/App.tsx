@@ -23,7 +23,9 @@ export default function App() {
 			: themeMode;
 
 	useEffect(() => {
-		setColorScheme(themeMode);
+		if (themeMode !== "system") {
+			setColorScheme(themeMode);
+		}
 	}, [themeMode, setColorScheme]);
 
 	useEffect(() => {
