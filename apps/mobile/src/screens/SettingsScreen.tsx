@@ -1,57 +1,114 @@
 import React, { useState } from "react";
 import { View, Text, Pressable, ScrollView, Switch } from "react-native";
+import {
+  Bell,
+  ChevronRight,
+  HelpCircle,
+  LockKeyhole,
+  Moon,
+} from "lucide-react-native";
+import Card from "@/components/Card";
+import SectionHeader from "@/components/SectionHeader";
 
-export default function SettingsScreen() {
-	const [notifications, setNotifications] = useState(true);
-	const [darkMode, setDarkMode] = useState(false);
+type SettingsScreenProps = {
+  darkMode: boolean;
+  onDarkModeChange: (enabled: boolean) => void;
+};
 
-	return (
-		<ScrollView className="flex-1 p-6">
-			<View className="mb-8">
-				<Text className="text-xl font-bold text-foreground mb-4">Settings</Text>
-			</View>
+export default function SettingsScreen({
+  darkMode,
+  onDarkModeChange,
+}: SettingsScreenProps) {
+  const [notifications, setNotifications] = useState(true);
 
-			<View className="space-y-4">
-				<Pressable className="px-4 py-3 bg-card rounded-xl flex-row items-center justify-between">
-					<Text className="text-foreground font-medium">Notifications</Text>
-					<Switch
-						value={notifications}
-						onValueChange={setNotifications}
-						trackColor={{ false: "#767676", true: "#22C55E" }}
-						thumbColor={notifications ? "#22C55E" : "#F5F5F5"}
-					/>
-				</Pressable>
+  return (
+    <ScrollView
+      className="flex-1"
+      contentContainerStyle={{
+        paddingHorizontal: 20,
+        paddingTop: 24,
+        paddingBottom: 28,
+      }}
+    >
+      <Text className="mb-5 text-2xl font-bold text-foreground">Settings</Text>
 
-				<Pressable className="px-4 py-3 bg-card rounded-xl flex-row items-center justify-between">
-					<Text className="text-foreground font-medium">Dark Mode</Text>
-					<Switch
-						value={darkMode}
-						onValueChange={setDarkMode}
-						trackColor={{ false: "#767676", true: "#22C55E" }}
-						thumbColor={darkMode ? "#22C55E" : "#F5F5F5"}
-					/>
-				</Pressable>
+      <SectionHeader
+        title="Preferences"
+        subtitle="Make CareSync work the way you do"
+        className="mb-4"
+      />
+      <Card padding="none" className="mb-7 overflow-hidden">
+        <View className="flex-row items-center p-4">
+          <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-primary/10">
+            <Bell className="h-5 w-5 text-primary" />
+          </View>
+          <View className="flex-1">
+            <Text className="font-semibold text-foreground">Notifications</Text>
+            <Text className="mt-1 text-xs text-muted-foreground">
+              Medication and appointment reminders
+            </Text>
+          </View>
+          <Switch
+            value={notifications}
+            onValueChange={setNotifications}
+            trackColor={{ false: "#CBD5E1", true: "#059669" }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+        <View className="mx-4 h-px bg-border" />
+        <View className="flex-row items-center p-4">
+          <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/10">
+            <Moon className="h-5 w-5 text-indigo-600" />
+          </View>
+          <View className="flex-1">
+            <Text className="font-semibold text-foreground">Dark mode</Text>
+            <Text className="mt-1 text-xs text-muted-foreground">
+              Use a darker appearance
+            </Text>
+          </View>
+          <Switch
+            value={darkMode}
+            onValueChange={onDarkModeChange}
+            trackColor={{ false: "#CBD5E1", true: "#059669" }}
+            thumbColor="#FFFFFF"
+          />
+        </View>
+      </Card>
 
-				<Pressable className="px-4 py-3 bg-card rounded-xl flex-row items-center justify-between">
-					<Text className="text-foreground font-medium">Privacy Policy</Text>
-					<Text className="text-muted-foreground">View our privacy policy</Text>
-				</Pressable>
-
-				<Pressable className="px-4 py-3 bg-card rounded-xl flex-row items-center justify-between">
-					<Text className="text-foreground font-medium">Terms of Service</Text>
-					<Text className="text-muted-foreground">View our terms of service</Text>
-				</Pressable>
-
-				<Pressable className="px-4 py-3 bg-card rounded-xl flex-row items-center justify-between">
-					<Text className="text-foreground font-medium">About</Text>
-					<Text className="text-muted-foreground">CareSync v0.1.0</Text>
-				</Pressable>
-
-				<Pressable className="px-4 py-3 bg-card rounded-xl flex-row items-center justify-between">
-					<Text className="text-foreground font-medium">Sign Out</Text>
-					<Text className="text-muted-foreground">Log out of your account</Text>
-				</Pressable>
-			</View>
-		</ScrollView>
-	);
+      <SectionHeader title="Support & privacy" className="mb-4" />
+      <Card padding="none" className="overflow-hidden">
+        {[
+          {
+            title: "Privacy policy",
+            detail: "How we protect your information",
+            icon: LockKeyhole,
+          },
+          {
+            title: "Help & support",
+            detail: "Get help with CareSync",
+            icon: HelpCircle,
+          },
+        ].map(({ title, detail, icon: Icon }, index) => (
+          <React.Fragment key={title}>
+            <Pressable className="flex-row items-center p-4">
+              <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-secondary">
+                <Icon className="h-5 w-5 text-muted-foreground" />
+              </View>
+              <View className="flex-1">
+                <Text className="font-semibold text-foreground">{title}</Text>
+                <Text className="mt-1 text-xs text-muted-foreground">
+                  {detail}
+                </Text>
+              </View>
+              <ChevronRight className="h-5 w-5 text-muted-foreground" />
+            </Pressable>
+            {index === 0 && <View className="mx-4 h-px bg-border" />}
+          </React.Fragment>
+        ))}
+      </Card>
+      <Text className="mt-6 text-center text-xs text-muted-foreground">
+        CareSync · Version 0.1.0
+      </Text>
+    </ScrollView>
+  );
 }

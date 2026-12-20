@@ -16,13 +16,13 @@
       "package": "com.caresync.app",
       "versionCode": 2,
       "adaptiveIcon": {
-        "backgroundColor": "#ffffff",
+        "backgroundColor": "#059669",
         "foregroundImage": "./assets/adaptive-icon.png"
       },
       "predictiveBackGestureEnabled": false
     },
     "web": {
-      "favicon": "./assets/favicon.png"
+      "favicon": "./assets/icon.png"
     },
     "extra": {
       "eas": {
@@ -32,7 +32,18 @@
     "plugins": [
       "expo-secure-store",
       "expo-sharing",
-      "expo-splash-screen",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 120,
+          "backgroundColor": "#059669",
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#047857"
+          }
+        }
+      ],
       "expo-status-bar"
     ]
   }
