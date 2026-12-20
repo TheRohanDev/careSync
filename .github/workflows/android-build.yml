@@ -8,6 +8,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
 
     steps:
       - name: Checkout repository
@@ -55,3 +57,18 @@ jobs:
           name: caresync-android-apk
           path: ./apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
+
+      - name: Publish APK release
+        uses: softprops/action-gh-release@v2
+        if: github.ref == 'refs/heads/main'
+        with:
+          tag_name: mobile-latest
+          name: CareSync Mobile ${{ github.run_number }}
+          body: |
+            ### CareSync Android APK
+
+            Download the latest APK from this release.
+          files: ./apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+          prerelease: false
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
