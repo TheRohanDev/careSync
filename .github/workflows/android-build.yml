@@ -34,16 +34,6 @@ jobs:
           distribution: 'zulu'
           java-version: '17'
 
-      - name: Setup Android SDK
-        id: setup-android
-        uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platform-tools
-            platforms;android-34
-            build-tools;34.0.0
-          accept-android-sdk-licenses: true
-
       - name: Make gradlew executable
         run: chmod +x ./gradlew
         working-directory: ./apps/mobile/android
@@ -51,10 +41,6 @@ jobs:
       - name: Build Android APK (Release)
         run: ./gradlew assembleRelease
         working-directory: ./apps/mobile/android
-        env:
-          ANDROID_HOME: ${{ steps.setup-android.outputs.sdk-path }}
-          SDK_ROOT: ${{ steps.setup-android.outputs.sdk-path }}
-          GRADLE_USER_HOME: ~/.gradle
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
