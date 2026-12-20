@@ -52,9 +52,6 @@ jobs:
       - name: Build Android APK (Release)
         run: ./gradlew assembleRelease
         working-directory: ./apps/mobile/android
-        env:
-          ANDROID_HOME: ${{ steps.setup-android.outputs.ANDROID_HOME }}
-          ANDROID_SDK_ROOT: ${{ steps.setup-android.outputs.ANDROID_SDK_ROOT }}
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
