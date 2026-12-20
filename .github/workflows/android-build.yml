@@ -15,21 +15,22 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-
       - name: Setup pnpm
         uses: pnpm/setup@v3
         with:
           version: '11'
 
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
       - name: Install dependencies
-        run: pnpm install --no-frozen-lockfile --config.confirmModulesPurge=false --config.node-linker=hoisted
+        run: pnpm install --frozen-lockfile --config.confirmModulesPurge=false --config.node-linker=hoisted
 
       - name: Generate native Android code
-        run: npx expo prebuild --platform android --clean --no-install
+        run: npx expo prebuild --platform android --no-install
         working-directory: ./apps/mobile
 
       - name: Setup Java
