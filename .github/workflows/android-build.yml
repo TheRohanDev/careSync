@@ -36,9 +36,14 @@ jobs:
           java-version: '17'
 
       - name: Setup Android SDK
+        id: setup-android
         uses: android-actions/setup-android@v3
         with:
-          packages: platform-tools;platforms;android-34;build-tools;34.0.0
+          packages: |
+            platform-tools
+            platforms;android-34
+            build-tools;34.0.0
+          accept-android-sdk-licenses: true
 
       - name: Make gradlew executable
         run: chmod +x ./gradlew
@@ -48,8 +53,8 @@ jobs:
         run: ./gradlew assembleRelease
         working-directory: ./apps/mobile/android
         env:
-          ANDROID_HOME: ${{ env.ANDROID_HOME }}
-          ANDROID_SDK_ROOT: ${{ env.ANDROID_SDK_ROOT }}
+          ANDROID_HOME: ${{ steps.setup-android.outputs.ANDROID_HOME }}
+          ANDROID_SDK_ROOT: ${{ steps.setup-android.outputs.ANDROID_SDK_ROOT }}
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
