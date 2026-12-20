@@ -159,6 +159,9 @@ importers:
         specifier: ^0.15.1
         version: 0.15.1
     devDependencies:
+      '@babel/plugin-transform-react-jsx':
+        specifier: 7.29.17
+        version: 7.29.17(@babel/core@7.29.20(supports-color@8.1.1))(supports-color@8.1.1)
       '@eslint/js':
         specifier: ^9.39.4
         version: 9.39.5
