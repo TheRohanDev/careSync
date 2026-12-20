@@ -62,29 +62,19 @@ jobs:
           sed -i 's/signingConfig signingConfigs.release/signingConfig signingConfigs.debug/g' app/build.gradle || true
           sed -i 's/signingConfigs {/signingConfigs { release { storeFile file("debug.keystore")\n storePassword "android"\n keyAlias "androiddebugkey"\n keyPassword "android" }/g' app/build.gradle || true
 
-      - name: Build Android Release APKs (Modern, Older & Universal)
+      - name: Build Android Release APK (Modern arm64-v8a only)
         working-directory: apps/mobile/android
         run: |
           mkdir -p ../../release-apks
 
-          echo "🚀 [1/3] Building arm64-v8a (Modern Phones)..."
+          # Build only the modern 64-bit ARM architecture (no splits needed for single-arch build)
+          echo "reactNativeArchitectures=arm64-v8a" >> gradle.properties
+
+          echo "🚀 Building arm64-v8a (Modern Phones)..."
           ./gradlew assembleRelease \
             -PreactNativeArchitectures=arm64-v8a \
             --parallel --build-cache --no-daemon
           cp app/build/outputs/apk/release/*.apk ../../release-apks/caresync-arm64-v8a.apk
-          rm -rf app/build/outputs/apk/release/*
-
-          echo "🚀 [2/3] Building armeabi-v7a (Older 32-bit Phones)..."
-          ./gradlew assembleRelease \
-            -PreactNativeArchitectures=armeabi-v7a \
-            --parallel --build-cache --no-daemon
-          cp app/build/outputs/apk/release/*.apk ../../release-apks/caresync-armeabi-v7a.apk
-          rm -rf app/build/outputs/apk/release/*
-
-          echo "🚀 [3/3] Building Universal APK (All Devices & Emulators)..."
-          ./gradlew assembleRelease \
-            --parallel --build-cache --no-daemon
-          cp app/build/outputs/apk/release/*.apk ../../release-apks/caresync-universal.apk
         env:
           ANDROID_HOME: ${{ env.ANDROID_HOME }}
 
@@ -102,10 +92,8 @@ jobs:
           cd release-apks
           # Standard open-source naming: AppName-v[version]-[arch]-release.apk
           cp caresync-arm64-v8a.apk "CareSync-v${VERSION}-arm64-v8a-release.apk"
-          cp caresync-armeabi-v7a.apk "CareSync-v${VERSION}-armeabi-v7a-release.apk"
-          cp caresync-universal.apk "CareSync-v${VERSION}-universal-release.apk"
-          # Canonical permanent default (Universal APK so automatic in-app updates work across all devices)
-          cp caresync-universal.apk caresync.apk
+          # Canonical permanent default (modern arm64-v8a APK for automatic in-app updates)
+          cp caresync-arm64-v8a.apk caresync.apk
 
       - name: Upload APK Artifacts
         uses: actions/upload-artifact@v4
@@ -123,11 +111,8 @@ jobs:
           body: |
             ### 📱 CareSync Mobile v${{ steps.app_version.outputs.version }} (Build ${{ steps.app_version.outputs.build }})
 
-            Choose the APK matching your device:
-            * 🌐 **[caresync.apk](https://github.com/${{ github.repository }}/releases/download/mobile-latest/caresync.apk)** — **Universal Default** (Guaranteed compatibility across all Android devices, emulators & in-app updates)
-            * ⚡ **[CareSync-v${{ steps.app_version.outputs.version }}-arm64-v8a-release.apk](https://github.com/${{ github.repository }}/releases/download/mobile-latest/CareSync-v${{ steps.app_version.outputs.version }}-arm64-v8a-release.apk)** — Optimized for modern 64-bit ARM smartphones (smaller download size)
-            * 📱 **[CareSync-v${{ steps.app_version.outputs.version }}-armeabi-v7a-release.apk](https://github.com/${{ github.repository }}/releases/download/mobile-latest/CareSync-v${{ steps.app_version.outputs.version }}-armeabi-v7a-release.apk)** — Older or budget 32-bit ARM phones
-            * 📦 **[CareSync-v${{ steps.app_version.outputs.version }}-universal-release.apk](https://github.com/${{ github.repository }}/releases/download/mobile-latest/CareSync-v${{ steps.app_version.outputs.version }}-universal-release.apk)** — Versioned universal build
+            * ⚡ **[caresync.apk](https://github.com/${{ github.repository }}/releases/download/mobile-latest/caresync.apk)** — **Default** (Modern 64-bit ARM only, all APK splits disabled)
+            * ⚡ **[CareSync-v${{ steps.app_version.outputs.version }}-arm64-v8a-release.apk](https://github.com/${{ github.repository }}/releases/download/mobile-latest/CareSync-v${{ steps.app_version.outputs.version }}-arm64-v8a-release.apk)** — Versioned modern 64-bit ARM build
           files: release-apks/*.apk
           prerelease: false
         env:

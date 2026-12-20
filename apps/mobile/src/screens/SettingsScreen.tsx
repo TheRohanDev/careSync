@@ -44,7 +44,7 @@ export default function SettingsScreen() {
 
 				<Pressable className="px-4 py-3 bg-card rounded-xl flex-row items-center justify-between">
 					<Text className="text-foreground font-medium">About</Text>
-					<Text className="text-muted-foreground">CareSync v1.0.0</Text>
+					<Text className="text-muted-foreground">CareSync v0.1.0</Text>
 				</Pressable>
 
 				<Pressable className="px-4 py-3 bg-card rounded-xl flex-row items-center justify-between">
