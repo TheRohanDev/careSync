@@ -16,7 +16,7 @@
       "package": "com.caresync.app",
       "versionCode": 2,
       "adaptiveIcon": {
-        "backgroundColor": "#059669",
+        "backgroundColor": "#171717",
         "foregroundImage": "./assets/adaptive-icon.png"
       },
       "predictiveBackGestureEnabled": false
@@ -30,21 +30,30 @@
       }
     },
     "plugins": [
-      "expo-secure-store",
-      "expo-sharing",
       [
         "expo-splash-screen",
         {
           "image": "./assets/icon.png",
           "imageWidth": 120,
-          "backgroundColor": "#059669",
+          "backgroundColor": "#171717",
           "resizeMode": "contain",
           "dark": {
-            "backgroundColor": "#047857"
+            "backgroundColor": "#000000"
           }
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "buildArchs": ["arm64-v8a"],
+            "enableMinifyInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true,
+            "useLegacyPackaging": true
+          }
+        }
+      ]
     ]
   }
 }
