@@ -24,6 +24,7 @@ import HomeScreen from "./src/screens/HomeScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import { Home, Settings } from "lucide-react-native";
 import useHardwareBack from "./src/hooks/useHardwareBack";
+import { checkForUpdates } from "./src/utils/checkUpdate";
 
 type Screen = "home" | "settings";
 
@@ -67,6 +68,7 @@ export default function App() {
         })
         .catch(() => {});
     }
+    checkForUpdates(false);
   }, []);
 
   useEffect(() => {

@@ -1,13 +1,8 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { Platform, View, Text, Pressable, ScrollView, Switch } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  Platform,
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  Switch,
-} from "react-native";
-import {
+  Button as ComposeButton,
   Card as ComposeCard,
   Column as ComposeColumn,
   HorizontalDivider,
@@ -26,18 +21,64 @@ import {
   Moon,
 } from "lucide-react-native";
 import Card from "@/components/Card";
+import ChipGroup from "@/components/ChipGroup";
 import SectionHeader from "@/components/SectionHeader";
+import {
+  RINGTONE_OPTIONS,
+  RingtoneOption,
+  SNOOZE_OPTIONS,
+  SnoozeOption,
+} from "@/constants/medications";
+import { checkForUpdates } from "@/utils/checkUpdate";
 
 type SettingsScreenProps = {
   darkMode: boolean;
   onDarkModeChange: (enabled: boolean) => void;
 };
 
+const STORAGE_KEY_ALARM = "@caresync/alarm_settings";
+
+type AlarmSettings = {
+  notifications: boolean;
+  soundEnabled: boolean;
+  vibrateEnabled: boolean;
+  snooze: SnoozeOption;
+  ringtone: RingtoneOption;
+};
+
+const DEFAULT_SETTINGS: AlarmSettings = {
+  notifications: true,
+  soundEnabled: true,
+  vibrateEnabled: true,
+  snooze: "10 min",
+  ringtone: "System default",
+};
+
 export default function SettingsScreen({
   darkMode,
   onDarkModeChange,
 }: SettingsScreenProps) {
-  const [notifications, setNotifications] = useState(true);
+  const [settings, setSettings] = useState<AlarmSettings>(DEFAULT_SETTINGS);
+
+  useEffect(() => {
+    AsyncStorage.getItem(STORAGE_KEY_ALARM).then((raw) => {
+      if (raw) {
+        try {
+          setSettings({ ...DEFAULT_SETTINGS, ...JSON.parse(raw) });
+        } catch {
+          // ignore malformed data
+        }
+      }
+    });
+  }, []);
+
+  const updateSettings = (patch: Partial<AlarmSettings>) => {
+    const next = { ...settings, ...patch };
+    setSettings(next);
+    AsyncStorage.setItem(STORAGE_KEY_ALARM, JSON.stringify(next)).catch(
+      () => {},
+    );
+  };
 
   if (Platform.OS === "android") {
     return (
@@ -46,20 +87,17 @@ export default function SettingsScreen({
           matchContents={{ vertical: true }}
           colorScheme={darkMode ? "dark" : "light"}
         >
-          <ComposeColumn modifiers={[fillMaxWidth(), padding(20, 24, 20, 28)]}>
+          <ComposeColumn modifiers={[fillMaxWidth(), padding(20, 20, 20, 28)]}>
             <ComposeText style={{ typography: "headlineMedium" }}>
               Settings
             </ComposeText>
-            <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
+            <ComposeSpacer modifiers={[padding(0, 16, 0, 0)]} />
 
+            {/* Reminder & Alarm */}
             <ComposeText style={{ typography: "titleMedium" }}>
-              Preferences
-            </ComposeText>
-            <ComposeText style={{ typography: "bodySmall" }}>
-              Make CareSync work the way you do
+              Reminder & alarm
             </ComposeText>
             <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
-
             <ComposeCard modifiers={[fillMaxWidth()]}>
               <ComposeColumn modifiers={[fillMaxWidth()]}>
                 <ComposeListItem modifiers={[fillMaxWidth()]}>
@@ -70,13 +108,15 @@ export default function SettingsScreen({
                   </ComposeListItem.HeadlineContent>
                   <ComposeListItem.SupportingContent>
                     <ComposeText style={{ typography: "bodySmall" }}>
-                      Medication and appointment reminders
+                      Medication reminders
                     </ComposeText>
                   </ComposeListItem.SupportingContent>
                   <ComposeListItem.TrailingContent>
                     <ComposeSwitch
-                      value={notifications}
-                      onCheckedChange={setNotifications}
+                      value={settings.notifications}
+                      onCheckedChange={(v) =>
+                        updateSettings({ notifications: v })
+                      }
                     />
                   </ComposeListItem.TrailingContent>
                 </ComposeListItem>
@@ -84,64 +124,118 @@ export default function SettingsScreen({
                 <ComposeListItem modifiers={[fillMaxWidth()]}>
                   <ComposeListItem.HeadlineContent>
                     <ComposeText style={{ typography: "titleSmall" }}>
-                      Dark mode
+                      Alarm sound
                     </ComposeText>
                   </ComposeListItem.HeadlineContent>
                   <ComposeListItem.SupportingContent>
                     <ComposeText style={{ typography: "bodySmall" }}>
-                      Use a darker appearance
+                      Play ringtone for reminders
                     </ComposeText>
                   </ComposeListItem.SupportingContent>
                   <ComposeListItem.TrailingContent>
                     <ComposeSwitch
-                      value={darkMode}
-                      onCheckedChange={onDarkModeChange}
+                      value={settings.soundEnabled}
+                      onCheckedChange={(v) =>
+                        updateSettings({ soundEnabled: v })
+                      }
+                    />
+                  </ComposeListItem.TrailingContent>
+                </ComposeListItem>
+                <HorizontalDivider modifiers={[padding(16, 0, 16, 0)]} />
+                <ComposeListItem modifiers={[fillMaxWidth()]}>
+                  <ComposeListItem.HeadlineContent>
+                    <ComposeText style={{ typography: "titleSmall" }}>
+                      Vibration
+                    </ComposeText>
+                  </ComposeListItem.HeadlineContent>
+                  <ComposeListItem.SupportingContent>
+                    <ComposeText style={{ typography: "bodySmall" }}>
+                      Vibrate when reminder triggers
+                    </ComposeText>
+                  </ComposeListItem.SupportingContent>
+                  <ComposeListItem.TrailingContent>
+                    <ComposeSwitch
+                      value={settings.vibrateEnabled}
+                      onCheckedChange={(v) =>
+                        updateSettings({ vibrateEnabled: v })
+                      }
                     />
                   </ComposeListItem.TrailingContent>
                 </ComposeListItem>
               </ComposeColumn>
             </ComposeCard>
 
+            <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
+            <ComposeCard modifiers={[fillMaxWidth()]}>
+              <ComposeColumn
+                modifiers={[fillMaxWidth(), padding(16, 16, 16, 12)]}
+              >
+                <ComposeText style={{ typography: "labelLarge" }}>
+                  Snooze duration
+                </ComposeText>
+                <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+                <ChipGroup
+                  options={SNOOZE_OPTIONS}
+                  selected={settings.snooze}
+                  onSelect={(v) => updateSettings({ snooze: v })}
+                  darkMode={darkMode}
+                />
+                {settings.soundEnabled && (
+                  <>
+                    <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+                    <ComposeText style={{ typography: "labelLarge" }}>
+                      Ringtone
+                    </ComposeText>
+                    <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+                    <ChipGroup
+                      options={RINGTONE_OPTIONS}
+                      selected={settings.ringtone}
+                      onSelect={(v) => updateSettings({ ringtone: v })}
+                      darkMode={darkMode}
+                    />
+                  </>
+                )}
+              </ComposeColumn>
+            </ComposeCard>
+
             <ComposeSpacer modifiers={[padding(0, 16, 0, 0)]} />
 
+            {/* Appearance */}
             <ComposeText style={{ typography: "titleMedium" }}>
-              Support & privacy
+              Appearance
             </ComposeText>
             <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
-
             <ComposeCard modifiers={[fillMaxWidth()]}>
-              <ComposeColumn modifiers={[fillMaxWidth()]}>
-                <ComposeListItem modifiers={[fillMaxWidth()]}>
-                  <ComposeListItem.HeadlineContent>
-                    <ComposeText style={{ typography: "titleSmall" }}>
-                      Privacy policy
-                    </ComposeText>
-                  </ComposeListItem.HeadlineContent>
-                  <ComposeListItem.SupportingContent>
-                    <ComposeText style={{ typography: "bodySmall" }}>
-                      How we protect your information
-                    </ComposeText>
-                  </ComposeListItem.SupportingContent>
-                </ComposeListItem>
-                <HorizontalDivider modifiers={[padding(16, 0, 16, 0)]} />
-                <ComposeListItem modifiers={[fillMaxWidth()]}>
-                  <ComposeListItem.HeadlineContent>
-                    <ComposeText style={{ typography: "titleSmall" }}>
-                      Help & support
-                    </ComposeText>
-                  </ComposeListItem.HeadlineContent>
-                  <ComposeListItem.SupportingContent>
-                    <ComposeText style={{ typography: "bodySmall" }}>
-                      Get help with CareSync
-                    </ComposeText>
-                  </ComposeListItem.SupportingContent>
-                </ComposeListItem>
-              </ComposeColumn>
+              <ComposeListItem modifiers={[fillMaxWidth()]}>
+                <ComposeListItem.HeadlineContent>
+                  <ComposeText style={{ typography: "titleSmall" }}>
+                    Dark mode
+                  </ComposeText>
+                </ComposeListItem.HeadlineContent>
+                <ComposeListItem.SupportingContent>
+                  <ComposeText style={{ typography: "bodySmall" }}>
+                    Use a darker appearance
+                  </ComposeText>
+                </ComposeListItem.SupportingContent>
+                <ComposeListItem.TrailingContent>
+                  <ComposeSwitch
+                    value={darkMode}
+                    onCheckedChange={onDarkModeChange}
+                  />
+                </ComposeListItem.TrailingContent>
+              </ComposeListItem>
             </ComposeCard>
 
             <ComposeSpacer modifiers={[padding(0, 16, 0, 0)]} />
+            <ComposeButton
+              onClick={() => checkForUpdates(true)}
+              modifiers={[fillMaxWidth()]}
+            >
+              <ComposeText>Check for updates</ComposeText>
+            </ComposeButton>
+            <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
             <ComposeText style={{ typography: "labelSmall" }}>
-              CareSync · Version 0.2.0
+              CareSync · Version 0.3.0
             </ComposeText>
           </ComposeColumn>
         </Host>
@@ -177,16 +271,14 @@ export default function SettingsScreen({
             </Text>
           </View>
           <Switch
-            value={notifications}
-            onValueChange={setNotifications}
-            trackColor={{ false: "#CBD5E1", true: "#059669" }}
-            thumbColor="#FFFFFF"
+            value={settings.notifications}
+            onValueChange={(v) => updateSettings({ notifications: v })}
           />
         </View>
         <View className="mx-4 h-px bg-border" />
         <View className="flex-row items-center p-4">
-          <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/10">
-            <Moon className="h-5 w-5 text-indigo-600" />
+          <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-secondary">
+            <Moon className="h-5 w-5 text-foreground" />
           </View>
           <View className="flex-1">
             <Text className="font-semibold text-foreground">Dark mode</Text>
@@ -194,12 +286,7 @@ export default function SettingsScreen({
               Use a darker appearance
             </Text>
           </View>
-          <Switch
-            value={darkMode}
-            onValueChange={onDarkModeChange}
-            trackColor={{ false: "#CBD5E1", true: "#059669" }}
-            thumbColor="#FFFFFF"
-          />
+          <Switch value={darkMode} onValueChange={onDarkModeChange} />
         </View>
       </Card>
 
@@ -235,7 +322,7 @@ export default function SettingsScreen({
         ))}
       </Card>
       <Text className="mt-6 text-center text-xs text-muted-foreground">
-        CareSync · Version 0.2.0
+        CareSync · Version 0.3.0
       </Text>
     </ScrollView>
   );
