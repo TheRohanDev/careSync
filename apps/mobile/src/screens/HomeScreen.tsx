@@ -1,11 +1,19 @@
 import React, { useEffect, useState } from "react";
-import { Platform, View, Text, TextInput, Pressable, ScrollView } from "react-native";
+import {
+  Platform,
+  View,
+  Text,
+  TextInput,
+  Pressable,
+  ScrollView,
+} from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   Button as ComposeButton,
   Card as ComposeCard,
   Checkbox as ComposeCheckbox,
   Column as ComposeColumn,
+  FlowRow,
   Host,
   LinearProgressIndicator,
   ListItem as ComposeListItem,
@@ -14,16 +22,73 @@ import {
   Row as ComposeRow,
   Spacer as ComposeSpacer,
   Text as ComposeText,
+  TimePickerDialog,
   useNativeState,
 } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
-import { Plus, Trash2 } from "lucide-react-native";
+import { Clock, Plus, Trash2 } from "lucide-react-native";
+
+const MEDICINE_TYPES = [
+  "Tablet",
+  "Capsule",
+  "Liquid",
+  "Injection",
+  "Drops",
+  "Inhaler",
+] as const;
+
+const TABLET_SHAPES = [
+  "Round",
+  "Oval",
+  "Capsule",
+  "Square",
+  "Triangle",
+  "Diamond",
+] as const;
+
+const DOSAGE_UNITS = ["mg", "ml", "mcg", "IU", "drops", "tsp"] as const;
+
+const REPEAT_OPTIONS = [
+  "Daily",
+  "Every 8h",
+  "Every 12h",
+  "Weekly",
+  "As needed",
+] as const;
+
+const ALERT_MODES = [
+  "Ringtone & Vibrate",
+  "Ringtone only",
+  "Vibrate only",
+  "Silent",
+] as const;
+
+const RINGTONE_OPTIONS = [
+  "System default",
+  "Alarm tone",
+  "Gentle chime",
+  "Urgent beep",
+] as const;
+
+type MedicineType = (typeof MEDICINE_TYPES)[number];
+type TabletShape = (typeof TABLET_SHAPES)[number];
+type DosageUnit = (typeof DOSAGE_UNITS)[number];
+type RepeatOption = (typeof REPEAT_OPTIONS)[number];
+type AlertMode = (typeof ALERT_MODES)[number];
+type RingtoneOption = (typeof RINGTONE_OPTIONS)[number];
 
 type Medication = {
   id: string;
   name: string;
-  dosage: string;
-  time: string;
+  dosageAmount: string;
+  dosageUnit: DosageUnit;
+  type: MedicineType;
+  tabletShape?: TabletShape;
+  timeIso: string;
+  timeLabel: string;
+  repeat: RepeatOption;
+  alertMode: AlertMode;
+  ringtone: RingtoneOption;
   taken: boolean;
 };
 
@@ -34,17 +99,93 @@ type HomeScreenProps = {
 
 const STORAGE_KEY_MEDS = "@caresync/medications";
 
+function formatTime(date: Date): string {
+  return date.toLocaleTimeString(undefined, {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+}
+
+function ChipGroup<T extends string>({
+  options,
+  selected,
+  onSelect,
+  darkMode,
+}: {
+  options: readonly T[];
+  selected: T;
+  onSelect: (value: T) => void;
+  darkMode: boolean;
+}) {
+  return (
+    <FlowRow>
+      {options.map((option) => {
+        const isSelected = option === selected;
+        return (
+          <RNHostView key={option} matchContents>
+            <Pressable
+              onPress={() => onSelect(option)}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 6,
+                marginRight: 8,
+                marginBottom: 8,
+                borderRadius: 999,
+                borderWidth: 1,
+                borderColor: isSelected
+                  ? darkMode
+                    ? "#F5F5F5"
+                    : "#171717"
+                  : darkMode
+                    ? "#404040"
+                    : "#D4D4D4",
+                backgroundColor: isSelected
+                  ? darkMode
+                    ? "#F5F5F5"
+                    : "#171717"
+                  : "transparent",
+              }}
+            >
+              <Text
+                style={{
+                  fontSize: 13,
+                  fontWeight: isSelected ? "600" : "400",
+                  color: isSelected
+                    ? darkMode
+                      ? "#171717"
+                      : "#FFFFFF"
+                    : darkMode
+                      ? "#E5E5E5"
+                      : "#262626",
+                }}
+              >
+                {option}
+              </Text>
+            </Pressable>
+          </RNHostView>
+        );
+      })}
+    </FlowRow>
+  );
+}
+
 export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
   const [medications, setMedications] = useState<Medication[]>([]);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [showTimePicker, setShowTimePicker] = useState(false);
 
   const [name, setName] = useState("");
-  const [dosage, setDosage] = useState("");
-  const [time, setTime] = useState("");
+  const [dosageAmount, setDosageAmount] = useState("");
+  const [dosageUnit, setDosageUnit] = useState<DosageUnit>("mg");
+  const [medType, setMedType] = useState<MedicineType>("Tablet");
+  const [tabletShape, setTabletShape] = useState<TabletShape>("Round");
+  const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
+  const [repeat, setRepeat] = useState<RepeatOption>("Daily");
+  const [alertMode, setAlertMode] = useState<AlertMode>("Ringtone & Vibrate");
+  const [ringtone, setRingtone] = useState<RingtoneOption>("System default");
 
   const nativeNameState = useNativeState("");
   const nativeDosageState = useNativeState("");
-  const nativeTimeState = useNativeState("");
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY_MEDS).then((raw) => {
@@ -70,15 +211,21 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
     const newMed: Medication = {
       id: Date.now().toString(),
       name: trimmedName,
-      dosage: dosage.trim() || "1 dose",
-      time: time.trim() || "08:00 AM",
+      dosageAmount: dosageAmount.trim() || "1",
+      dosageUnit,
+      type: medType,
+      tabletShape: medType === "Tablet" ? tabletShape : undefined,
+      timeIso: selectedDate.toISOString(),
+      timeLabel: formatTime(selectedDate),
+      repeat,
+      alertMode,
+      ringtone,
       taken: false,
     };
 
     persist([newMed, ...medications]);
     setName("");
-    setDosage("");
-    setTime("");
+    setDosageAmount("");
     setShowAddForm(false);
   };
 
@@ -103,7 +250,7 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
 
   const takenCount = medications.filter((m) => m.taken).length;
   const progress = medications.length ? takenCount / medications.length : 0;
-  const iconColor = darkMode ? "#E2E8F0" : "#1E293B";
+  const iconColor = darkMode ? "#E5E5E5" : "#262626";
 
   if (Platform.OS === "android") {
     return (
@@ -112,7 +259,7 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
           matchContents={{ vertical: true }}
           colorScheme={darkMode ? "dark" : "light"}
         >
-          <ComposeColumn modifiers={[fillMaxWidth(), padding(20, 20, 20, 28)]}>
+          <ComposeColumn modifiers={[fillMaxWidth(), padding(20, 16, 20, 28)]}>
             <ComposeText style={{ typography: "labelMedium" }}>
               {today}
             </ComposeText>
@@ -155,7 +302,7 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
             >
               <ComposeRow>
                 <RNHostView matchContents>
-                  <Plus size={18} color={darkMode ? "#0F172A" : "#FFFFFF"} />
+                  <Plus size={18} color={darkMode ? "#171717" : "#FFFFFF"} />
                 </RNHostView>
                 <ComposeSpacer modifiers={[padding(6, 0, 0, 0)]} />
                 <ComposeText>
@@ -164,7 +311,7 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
               </ComposeRow>
             </ComposeButton>
 
-            {/* Inline add form */}
+            {/* Full Native Add Form */}
             {showAddForm && (
               <>
                 <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
@@ -172,10 +319,12 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
                   <ComposeColumn
                     modifiers={[fillMaxWidth(), padding(16, 16, 16, 16)]}
                   >
-                    <ComposeText style={{ typography: "titleSmall" }}>
+                    <ComposeText style={{ typography: "titleMedium" }}>
                       New reminder
                     </ComposeText>
                     <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
+
+                    {/* Medicine Name */}
                     <OutlinedTextField
                       value={nativeNameState}
                       onValueChange={setName}
@@ -186,29 +335,134 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
                         <ComposeText>Medicine name</ComposeText>
                       </OutlinedTextField.Label>
                     </OutlinedTextField>
-                    <ComposeSpacer modifiers={[padding(0, 10, 0, 0)]} />
+
+                    <ComposeSpacer modifiers={[padding(0, 14, 0, 0)]} />
+
+                    {/* Medicine Type */}
+                    <ComposeText style={{ typography: "labelLarge" }}>
+                      Type
+                    </ComposeText>
+                    <ComposeSpacer modifiers={[padding(0, 6, 0, 0)]} />
+                    <ChipGroup
+                      options={MEDICINE_TYPES}
+                      selected={medType}
+                      onSelect={setMedType}
+                      darkMode={darkMode}
+                    />
+
+                    {/* Tablet Shape (only for Tablet) */}
+                    {medType === "Tablet" && (
+                      <>
+                        <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+                        <ComposeText style={{ typography: "labelLarge" }}>
+                          Tablet shape
+                        </ComposeText>
+                        <ComposeSpacer modifiers={[padding(0, 6, 0, 0)]} />
+                        <ChipGroup
+                          options={TABLET_SHAPES}
+                          selected={tabletShape}
+                          onSelect={setTabletShape}
+                          darkMode={darkMode}
+                        />
+                      </>
+                    )}
+
+                    <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+
+                    {/* Dosage Amount + Unit */}
                     <OutlinedTextField
                       value={nativeDosageState}
-                      onValueChange={setDosage}
+                      onValueChange={setDosageAmount}
                       singleLine
+                      keyboardOptions={{ keyboardType: "decimal" }}
                       modifiers={[fillMaxWidth()]}
                     >
                       <OutlinedTextField.Label>
-                        <ComposeText>Dosage (e.g. 500 mg)</ComposeText>
+                        <ComposeText>{`Dosage amount (${dosageUnit})`}</ComposeText>
                       </OutlinedTextField.Label>
                     </OutlinedTextField>
-                    <ComposeSpacer modifiers={[padding(0, 10, 0, 0)]} />
-                    <OutlinedTextField
-                      value={nativeTimeState}
-                      onValueChange={setTime}
-                      singleLine
+                    <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+                    <ComposeText style={{ typography: "labelLarge" }}>
+                      Unit
+                    </ComposeText>
+                    <ComposeSpacer modifiers={[padding(0, 6, 0, 0)]} />
+                    <ChipGroup
+                      options={DOSAGE_UNITS}
+                      selected={dosageUnit}
+                      onSelect={setDosageUnit}
+                      darkMode={darkMode}
+                    />
+
+                    <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+
+                    {/* Native Android Time Picker */}
+                    <ComposeText style={{ typography: "labelLarge" }}>
+                      Reminder time
+                    </ComposeText>
+                    <ComposeSpacer modifiers={[padding(0, 6, 0, 0)]} />
+                    <ComposeButton
+                      onClick={() => setShowTimePicker(true)}
                       modifiers={[fillMaxWidth()]}
                     >
-                      <OutlinedTextField.Label>
-                        <ComposeText>Time (e.g. 08:00 AM)</ComposeText>
-                      </OutlinedTextField.Label>
-                    </OutlinedTextField>
+                      <ComposeRow>
+                        <RNHostView matchContents>
+                          <Clock
+                            size={18}
+                            color={darkMode ? "#171717" : "#FFFFFF"}
+                          />
+                        </RNHostView>
+                        <ComposeSpacer modifiers={[padding(6, 0, 0, 0)]} />
+                        <ComposeText>{formatTime(selectedDate)}</ComposeText>
+                      </ComposeRow>
+                    </ComposeButton>
+
                     <ComposeSpacer modifiers={[padding(0, 14, 0, 0)]} />
+
+                    {/* Repeat Frequency */}
+                    <ComposeText style={{ typography: "labelLarge" }}>
+                      Repeat
+                    </ComposeText>
+                    <ComposeSpacer modifiers={[padding(0, 6, 0, 0)]} />
+                    <ChipGroup
+                      options={REPEAT_OPTIONS}
+                      selected={repeat}
+                      onSelect={setRepeat}
+                      darkMode={darkMode}
+                    />
+
+                    <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+
+                    {/* Alert / System Mode */}
+                    <ComposeText style={{ typography: "labelLarge" }}>
+                      Reminder alert
+                    </ComposeText>
+                    <ComposeSpacer modifiers={[padding(0, 6, 0, 0)]} />
+                    <ChipGroup
+                      options={ALERT_MODES}
+                      selected={alertMode}
+                      onSelect={setAlertMode}
+                      darkMode={darkMode}
+                    />
+
+                    {/* Ringtone Option */}
+                    {alertMode !== "Vibrate only" && alertMode !== "Silent" && (
+                      <>
+                        <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+                        <ComposeText style={{ typography: "labelLarge" }}>
+                          Ringtone
+                        </ComposeText>
+                        <ComposeSpacer modifiers={[padding(0, 6, 0, 0)]} />
+                        <ChipGroup
+                          options={RINGTONE_OPTIONS}
+                          selected={ringtone}
+                          onSelect={setRingtone}
+                          darkMode={darkMode}
+                        />
+                      </>
+                    )}
+
+                    <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
+
                     <ComposeButton
                       enabled={name.trim().length > 0}
                       onClick={handleAdd}
@@ -219,6 +473,20 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
                   </ComposeColumn>
                 </ComposeCard>
               </>
+            )}
+
+            {/* Native Android Time Picker Dialog */}
+            {showTimePicker && (
+              <TimePickerDialog
+                initialDate={selectedDate.toISOString()}
+                variant="picker"
+                showVariantToggle
+                onDateSelected={(date) => {
+                  setSelectedDate(date);
+                  setShowTimePicker(false);
+                }}
+                onDismissRequest={() => setShowTimePicker(false)}
+              />
             )}
 
             <ComposeSpacer modifiers={[padding(0, 16, 0, 0)]} />
@@ -247,37 +515,46 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
                 <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
                 <ComposeCard modifiers={[fillMaxWidth()]}>
                   <ComposeColumn modifiers={[fillMaxWidth()]}>
-                    {medications.map((med) => (
-                      <ComposeListItem key={med.id} modifiers={[fillMaxWidth()]}>
-                        <ComposeListItem.LeadingContent>
-                          <ComposeCheckbox
-                            value={med.taken}
-                            onCheckedChange={() => toggleTaken(med.id)}
-                          />
-                        </ComposeListItem.LeadingContent>
-                        <ComposeListItem.HeadlineContent>
-                          <ComposeText style={{ typography: "titleSmall" }}>
-                            {med.name}
-                          </ComposeText>
-                        </ComposeListItem.HeadlineContent>
-                        <ComposeListItem.SupportingContent>
-                          <ComposeText style={{ typography: "bodySmall" }}>
-                            {`${med.dosage} · ${med.time}`}
-                          </ComposeText>
-                        </ComposeListItem.SupportingContent>
-                        <ComposeListItem.TrailingContent>
-                          <RNHostView matchContents>
-                            <Pressable
-                              onPress={() => deleteMedication(med.id)}
-                              accessibilityLabel={`Delete ${med.name}`}
-                              className="p-2"
-                            >
-                              <Trash2 size={18} color={iconColor} />
-                            </Pressable>
-                          </RNHostView>
-                        </ComposeListItem.TrailingContent>
-                      </ComposeListItem>
-                    ))}
+                    {medications.map((med) => {
+                      const typeInfo =
+                        med.type === "Tablet" && med.tabletShape
+                          ? `${med.type} (${med.tabletShape})`
+                          : med.type;
+                      return (
+                        <ComposeListItem
+                          key={med.id}
+                          modifiers={[fillMaxWidth()]}
+                        >
+                          <ComposeListItem.LeadingContent>
+                            <ComposeCheckbox
+                              value={med.taken}
+                              onCheckedChange={() => toggleTaken(med.id)}
+                            />
+                          </ComposeListItem.LeadingContent>
+                          <ComposeListItem.HeadlineContent>
+                            <ComposeText style={{ typography: "titleSmall" }}>
+                              {med.name}
+                            </ComposeText>
+                          </ComposeListItem.HeadlineContent>
+                          <ComposeListItem.SupportingContent>
+                            <ComposeText style={{ typography: "bodySmall" }}>
+                              {`${med.dosageAmount} ${med.dosageUnit} · ${typeInfo} · ${med.timeLabel} · ${med.repeat}\n${med.alertMode}${med.alertMode !== "Silent" && med.alertMode !== "Vibrate only" ? ` · ${med.ringtone}` : ""}`}
+                            </ComposeText>
+                          </ComposeListItem.SupportingContent>
+                          <ComposeListItem.TrailingContent>
+                            <RNHostView matchContents>
+                              <Pressable
+                                onPress={() => deleteMedication(med.id)}
+                                accessibilityLabel={`Delete ${med.name}`}
+                                className="p-2"
+                              >
+                                <Trash2 size={18} color={iconColor} />
+                              </Pressable>
+                            </RNHostView>
+                          </ComposeListItem.TrailingContent>
+                        </ComposeListItem>
+                      );
+                    })}
                   </ComposeColumn>
                 </ComposeCard>
               </>
@@ -294,7 +571,7 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
       className="flex-1 bg-background"
       contentContainerStyle={{
         paddingHorizontal: 20,
-        paddingTop: 20,
+        paddingTop: 16,
         paddingBottom: 28,
       }}
     >
@@ -307,7 +584,7 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
         onPress={() => setShowAddForm((prev) => !prev)}
         className="mt-5 flex-row items-center justify-center rounded-xl bg-foreground py-3.5"
       >
-        <Plus size={18} color={darkMode ? "#0F172A" : "#FFFFFF"} />
+        <Plus size={18} color={darkMode ? "#171717" : "#FFFFFF"} />
         <Text className="ml-2 font-semibold text-background">
           {showAddForm ? "Cancel" : "Add medication reminder"}
         </Text>
@@ -323,16 +600,10 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
             className="mb-3 rounded-xl border border-border bg-background px-4 py-3 text-foreground"
           />
           <TextInput
-            value={dosage}
-            onChangeText={setDosage}
-            placeholder="Dosage (e.g. 500 mg)"
-            placeholderTextColor="#94A3B8"
-            className="mb-3 rounded-xl border border-border bg-background px-4 py-3 text-foreground"
-          />
-          <TextInput
-            value={time}
-            onChangeText={setTime}
-            placeholder="Time (e.g. 08:00 AM)"
+            value={dosageAmount}
+            onChangeText={setDosageAmount}
+            placeholder={`Dosage amount (${dosageUnit})`}
+            keyboardType="decimal-pad"
             placeholderTextColor="#94A3B8"
             className="mb-3 rounded-xl border border-border bg-background px-4 py-3 text-foreground"
           />
@@ -370,7 +641,8 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
                   {med.name}
                 </Text>
                 <Text className="mt-0.5 text-xs text-muted-foreground">
-                  {med.dosage} · {med.time} · {med.taken ? "Taken" : "Pending"}
+                  {med.dosageAmount} {med.dosageUnit} · {med.type} ·{" "}
+                  {med.timeLabel} · {med.repeat}
                 </Text>
               </Pressable>
               <Pressable

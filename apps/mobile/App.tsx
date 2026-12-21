@@ -1,9 +1,16 @@
 import React, { useCallback, useState, useEffect } from "react";
-import { Platform, Pressable, Text, View, useColorScheme } from "react-native";
+import {
+  PermissionsAndroid,
+  Platform,
+  Pressable,
+  Text,
+  View,
+  useColorScheme,
+} from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { SafeAreaProvider } from "react-native-safe-area-context";
+import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useColorScheme as useNativeWindColorScheme } from "nativewind";
 import {
   Host,
@@ -44,6 +51,23 @@ export default function App() {
       setColorScheme(themeMode);
     }
   }, [themeMode, setColorScheme]);
+
+  useEffect(() => {
+    if (Platform.OS === "android" && Platform.Version >= 33) {
+      PermissionsAndroid.check(
+        PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+      )
+        .then((granted) => {
+          if (!granted) {
+            return PermissionsAndroid.request(
+              PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS,
+            );
+          }
+          return undefined;
+        })
+        .catch(() => {});
+    }
+  }, []);
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY_NAME)
@@ -193,7 +217,9 @@ export default function App() {
         className={`flex-1 ${resolvedTheme === "dark" ? "dark bg-background" : "bg-background"}`}
       >
         <StatusBar style={resolvedTheme === "dark" ? "light" : "dark"} />
-        <View className="flex-1">{renderScreen()}</View>
+        <SafeAreaView edges={["top"]} className="flex-1">
+          {renderScreen()}
+        </SafeAreaView>
         {renderBottomTab()}
       </View>
     </SafeAreaProvider>
