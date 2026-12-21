@@ -1,241 +1,388 @@
 import React, { useEffect, useState } from "react";
+import { Platform, View, Text, TextInput, Pressable, ScrollView } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  RefreshControl,
-} from "react-native";
-import {
-  Activity,
-  Bell,
-  CalendarDays,
-  CheckCircle,
-  ChevronRight,
-  Clock,
-  Droplet,
-  Plus,
-} from "lucide-react-native";
-
-import Card from "@/components/Card";
-import SectionHeader from "@/components/SectionHeader";
-import MedicationItem from "@/components/MedicationItem";
+  Button as ComposeButton,
+  Card as ComposeCard,
+  Checkbox as ComposeCheckbox,
+  Column as ComposeColumn,
+  Host,
+  LinearProgressIndicator,
+  ListItem as ComposeListItem,
+  OutlinedTextField,
+  RNHostView,
+  Row as ComposeRow,
+  Spacer as ComposeSpacer,
+  Text as ComposeText,
+  useNativeState,
+} from "@expo/ui/jetpack-compose";
+import { fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
+import { Plus, Trash2 } from "lucide-react-native";
 
 type Medication = {
   id: string;
   name: string;
-  time: string;
   dosage: string;
+  time: string;
   taken: boolean;
 };
 
-const MEDICATIONS: Medication[] = [
-  {
-    id: "1",
-    name: "Vitamin D3",
-    time: "08:00 AM",
-    dosage: "1000 IU",
-    taken: false,
-  },
-  {
-    id: "2",
-    name: "Omega-3",
-    time: "12:00 PM",
-    dosage: "1000 mg",
-    taken: true,
-  },
-  {
-    id: "3",
-    name: "Magnesium",
-    time: "09:00 PM",
-    dosage: "400 mg",
-    taken: false,
-  },
-];
+type HomeScreenProps = {
+  userName: string;
+  darkMode: boolean;
+};
 
-const GREETINGS = ["Good morning", "Good afternoon", "Good evening"];
+const STORAGE_KEY_MEDS = "@caresync/medications";
 
-export default function HomeScreen() {
-  const [refreshing, setRefreshing] = useState(false);
-  const [medications, setMedications] = useState(MEDICATIONS);
-  const [greeting, setGreeting] = useState(GREETINGS[0]);
+export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
+  const [medications, setMedications] = useState<Medication[]>([]);
+  const [showAddForm, setShowAddForm] = useState(false);
+
+  const [name, setName] = useState("");
+  const [dosage, setDosage] = useState("");
+  const [time, setTime] = useState("");
+
+  const nativeNameState = useNativeState("");
+  const nativeDosageState = useNativeState("");
+  const nativeTimeState = useNativeState("");
 
   useEffect(() => {
-    const hour = new Date().getHours();
-    setGreeting(
-      hour < 12 ? GREETINGS[0] : hour < 18 ? GREETINGS[1] : GREETINGS[2],
-    );
+    AsyncStorage.getItem(STORAGE_KEY_MEDS).then((raw) => {
+      if (raw) {
+        try {
+          setMedications(JSON.parse(raw));
+        } catch {
+          // ignore malformed data
+        }
+      }
+    });
   }, []);
 
-  const handleRefresh = () => {
-    setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 700);
+  const persist = (next: Medication[]) => {
+    setMedications(next);
+    AsyncStorage.setItem(STORAGE_KEY_MEDS, JSON.stringify(next)).catch(() => {});
   };
 
-  const toggleMedication = (id: string) => {
-    setMedications((current) =>
-      current.map((medication) =>
-        medication.id === id
-          ? { ...medication, taken: !medication.taken }
-          : medication,
-      ),
+  const handleAdd = () => {
+    const trimmedName = name.trim();
+    if (!trimmedName) return;
+
+    const newMed: Medication = {
+      id: Date.now().toString(),
+      name: trimmedName,
+      dosage: dosage.trim() || "1 dose",
+      time: time.trim() || "08:00 AM",
+      taken: false,
+    };
+
+    persist([newMed, ...medications]);
+    setName("");
+    setDosage("");
+    setTime("");
+    setShowAddForm(false);
+  };
+
+  const toggleTaken = (id: string) => {
+    persist(
+      medications.map((m) => (m.id === id ? { ...m, taken: !m.taken } : m)),
     );
   };
 
-  const takenCount = medications.filter(
-    (medication) => medication.taken,
-  ).length;
+  const deleteMedication = (id: string) => {
+    persist(medications.filter((m) => m.id !== id));
+  };
+
+  const hour = new Date().getHours();
+  const greeting =
+    hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
   const today = new Intl.DateTimeFormat(undefined, {
     weekday: "long",
     month: "long",
     day: "numeric",
   }).format(new Date());
 
-  const quickActions = [
-    {
-      label: "Log symptom",
-      icon: Plus,
-      color: "text-primary",
-      background: "bg-primary/10",
-    },
-    {
-      label: "Health records",
-      icon: Activity,
-      color: "text-blue-600",
-      background: "bg-blue-500/10",
-    },
-    {
-      label: "Appointments",
-      icon: Clock,
-      color: "text-amber-600",
-      background: "bg-amber-500/10",
-    },
-    {
-      label: "Emergency contacts",
-      icon: Bell,
-      color: "text-rose-600",
-      background: "bg-rose-500/10",
-    },
-  ];
+  const takenCount = medications.filter((m) => m.taken).length;
+  const progress = medications.length ? takenCount / medications.length : 0;
+  const iconColor = darkMode ? "#E2E8F0" : "#1E293B";
 
+  if (Platform.OS === "android") {
+    return (
+      <ScrollView className="flex-1 bg-background">
+        <Host
+          matchContents={{ vertical: true }}
+          colorScheme={darkMode ? "dark" : "light"}
+        >
+          <ComposeColumn modifiers={[fillMaxWidth(), padding(20, 20, 20, 28)]}>
+            <ComposeText style={{ typography: "labelMedium" }}>
+              {today}
+            </ComposeText>
+            <ComposeSpacer modifiers={[padding(0, 2, 0, 0)]} />
+            <ComposeText style={{ typography: "headlineMedium" }}>
+              {`${greeting}, ${userName}`}
+            </ComposeText>
+
+            <ComposeSpacer modifiers={[padding(0, 16, 0, 0)]} />
+
+            {/* Daily progress card */}
+            {medications.length > 0 && (
+              <>
+                <ComposeCard modifiers={[fillMaxWidth()]}>
+                  <ComposeColumn
+                    modifiers={[fillMaxWidth(), padding(16, 16, 16, 16)]}
+                  >
+                    <ComposeText style={{ typography: "labelMedium" }}>
+                      Today's progress
+                    </ComposeText>
+                    <ComposeSpacer modifiers={[padding(0, 4, 0, 0)]} />
+                    <ComposeText style={{ typography: "titleLarge" }}>
+                      {`${takenCount} of ${medications.length} taken`}
+                    </ComposeText>
+                    <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
+                    <LinearProgressIndicator
+                      progress={progress}
+                      modifiers={[fillMaxWidth()]}
+                    />
+                  </ComposeColumn>
+                </ComposeCard>
+                <ComposeSpacer modifiers={[padding(0, 16, 0, 0)]} />
+              </>
+            )}
+
+            {/* Add medication button */}
+            <ComposeButton
+              onClick={() => setShowAddForm((prev) => !prev)}
+              modifiers={[fillMaxWidth()]}
+            >
+              <ComposeRow>
+                <RNHostView matchContents>
+                  <Plus size={18} color={darkMode ? "#0F172A" : "#FFFFFF"} />
+                </RNHostView>
+                <ComposeSpacer modifiers={[padding(6, 0, 0, 0)]} />
+                <ComposeText>
+                  {showAddForm ? "Cancel" : "Add medication reminder"}
+                </ComposeText>
+              </ComposeRow>
+            </ComposeButton>
+
+            {/* Inline add form */}
+            {showAddForm && (
+              <>
+                <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
+                <ComposeCard modifiers={[fillMaxWidth()]}>
+                  <ComposeColumn
+                    modifiers={[fillMaxWidth(), padding(16, 16, 16, 16)]}
+                  >
+                    <ComposeText style={{ typography: "titleSmall" }}>
+                      New reminder
+                    </ComposeText>
+                    <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
+                    <OutlinedTextField
+                      value={nativeNameState}
+                      onValueChange={setName}
+                      singleLine
+                      modifiers={[fillMaxWidth()]}
+                    >
+                      <OutlinedTextField.Label>
+                        <ComposeText>Medicine name</ComposeText>
+                      </OutlinedTextField.Label>
+                    </OutlinedTextField>
+                    <ComposeSpacer modifiers={[padding(0, 10, 0, 0)]} />
+                    <OutlinedTextField
+                      value={nativeDosageState}
+                      onValueChange={setDosage}
+                      singleLine
+                      modifiers={[fillMaxWidth()]}
+                    >
+                      <OutlinedTextField.Label>
+                        <ComposeText>Dosage (e.g. 500 mg)</ComposeText>
+                      </OutlinedTextField.Label>
+                    </OutlinedTextField>
+                    <ComposeSpacer modifiers={[padding(0, 10, 0, 0)]} />
+                    <OutlinedTextField
+                      value={nativeTimeState}
+                      onValueChange={setTime}
+                      singleLine
+                      modifiers={[fillMaxWidth()]}
+                    >
+                      <OutlinedTextField.Label>
+                        <ComposeText>Time (e.g. 08:00 AM)</ComposeText>
+                      </OutlinedTextField.Label>
+                    </OutlinedTextField>
+                    <ComposeSpacer modifiers={[padding(0, 14, 0, 0)]} />
+                    <ComposeButton
+                      enabled={name.trim().length > 0}
+                      onClick={handleAdd}
+                      modifiers={[fillMaxWidth()]}
+                    >
+                      <ComposeText>Save reminder</ComposeText>
+                    </ComposeButton>
+                  </ComposeColumn>
+                </ComposeCard>
+              </>
+            )}
+
+            <ComposeSpacer modifiers={[padding(0, 16, 0, 0)]} />
+
+            {/* Reminder list */}
+            {medications.length === 0 ? (
+              <ComposeCard modifiers={[fillMaxWidth()]}>
+                <ComposeColumn
+                  modifiers={[fillMaxWidth(), padding(20, 20, 20, 20)]}
+                >
+                  <ComposeText style={{ typography: "titleMedium" }}>
+                    No reminders yet
+                  </ComposeText>
+                  <ComposeSpacer modifiers={[padding(0, 4, 0, 0)]} />
+                  <ComposeText style={{ typography: "bodyMedium" }}>
+                    Tap "Add medication reminder" above to schedule your first
+                    dose.
+                  </ComposeText>
+                </ComposeColumn>
+              </ComposeCard>
+            ) : (
+              <>
+                <ComposeText style={{ typography: "titleMedium" }}>
+                  Your reminders
+                </ComposeText>
+                <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+                <ComposeCard modifiers={[fillMaxWidth()]}>
+                  <ComposeColumn modifiers={[fillMaxWidth()]}>
+                    {medications.map((med) => (
+                      <ComposeListItem key={med.id} modifiers={[fillMaxWidth()]}>
+                        <ComposeListItem.LeadingContent>
+                          <ComposeCheckbox
+                            value={med.taken}
+                            onCheckedChange={() => toggleTaken(med.id)}
+                          />
+                        </ComposeListItem.LeadingContent>
+                        <ComposeListItem.HeadlineContent>
+                          <ComposeText style={{ typography: "titleSmall" }}>
+                            {med.name}
+                          </ComposeText>
+                        </ComposeListItem.HeadlineContent>
+                        <ComposeListItem.SupportingContent>
+                          <ComposeText style={{ typography: "bodySmall" }}>
+                            {`${med.dosage} · ${med.time}`}
+                          </ComposeText>
+                        </ComposeListItem.SupportingContent>
+                        <ComposeListItem.TrailingContent>
+                          <RNHostView matchContents>
+                            <Pressable
+                              onPress={() => deleteMedication(med.id)}
+                              accessibilityLabel={`Delete ${med.name}`}
+                              className="p-2"
+                            >
+                              <Trash2 size={18} color={iconColor} />
+                            </Pressable>
+                          </RNHostView>
+                        </ComposeListItem.TrailingContent>
+                      </ComposeListItem>
+                    ))}
+                  </ComposeColumn>
+                </ComposeCard>
+              </>
+            )}
+          </ComposeColumn>
+        </Host>
+      </ScrollView>
+    );
+  }
+
+  // Web / iOS fallback
   return (
     <ScrollView
-      refreshControl={
-        <RefreshControl
-          refreshing={refreshing}
-          onRefresh={handleRefresh}
-          tintColor="#059669"
-          colors={["#059669"]}
-        />
-      }
-      className="flex-1"
+      className="flex-1 bg-background"
       contentContainerStyle={{
         paddingHorizontal: 20,
         paddingTop: 20,
         paddingBottom: 28,
       }}
     >
-      <View className="mb-6 flex-row items-center justify-between">
-        <View>
-          <Text className="text-sm font-medium text-muted-foreground">
-            {today}
-          </Text>
-          <Text className="mt-1 text-2xl font-bold text-foreground">
-            {greeting}
+      <Text className="text-sm font-medium text-muted-foreground">{today}</Text>
+      <Text className="mt-1 text-2xl font-bold text-foreground">
+        {greeting}, {userName}
+      </Text>
+
+      <Pressable
+        onPress={() => setShowAddForm((prev) => !prev)}
+        className="mt-5 flex-row items-center justify-center rounded-xl bg-foreground py-3.5"
+      >
+        <Plus size={18} color={darkMode ? "#0F172A" : "#FFFFFF"} />
+        <Text className="ml-2 font-semibold text-background">
+          {showAddForm ? "Cancel" : "Add medication reminder"}
+        </Text>
+      </Pressable>
+
+      {showAddForm && (
+        <View className="mt-4 rounded-2xl border border-border bg-card p-4">
+          <TextInput
+            value={name}
+            onChangeText={setName}
+            placeholder="Medicine name"
+            placeholderTextColor="#94A3B8"
+            className="mb-3 rounded-xl border border-border bg-background px-4 py-3 text-foreground"
+          />
+          <TextInput
+            value={dosage}
+            onChangeText={setDosage}
+            placeholder="Dosage (e.g. 500 mg)"
+            placeholderTextColor="#94A3B8"
+            className="mb-3 rounded-xl border border-border bg-background px-4 py-3 text-foreground"
+          />
+          <TextInput
+            value={time}
+            onChangeText={setTime}
+            placeholder="Time (e.g. 08:00 AM)"
+            placeholderTextColor="#94A3B8"
+            className="mb-3 rounded-xl border border-border bg-background px-4 py-3 text-foreground"
+          />
+          <Pressable
+            disabled={!name.trim()}
+            onPress={handleAdd}
+            className="items-center rounded-xl bg-foreground py-3"
+          >
+            <Text className="font-semibold text-background">Save reminder</Text>
+          </Pressable>
+        </View>
+      )}
+
+      {medications.length === 0 ? (
+        <View className="mt-6 rounded-2xl border border-border bg-card p-5">
+          <Text className="text-base font-semibold text-foreground">
+            No reminders yet
           </Text>
           <Text className="mt-1 text-sm text-muted-foreground">
-            Here’s your health at a glance
+            Tap "Add medication reminder" above to schedule your first dose.
           </Text>
         </View>
-        <View className="h-12 w-12 items-center justify-center rounded-2xl bg-primary/10">
-          <Activity className="h-6 w-6 text-primary" />
-        </View>
-      </View>
-
-      <View className="mb-7 rounded-2xl bg-primary p-5">
-        <View className="flex-row items-center justify-between">
-          <View className="flex-1 pr-3">
-            <Text className="text-sm font-medium text-primary-foreground/80">
-              Your daily progress
-            </Text>
-            <Text className="mt-1 text-2xl font-bold text-primary-foreground">
-              {takenCount} of {medications.length} doses
-            </Text>
-            <Text className="mt-1 text-sm text-primary-foreground/80">
-              Keep up your healthy routine
-            </Text>
-          </View>
-          <View className="h-14 w-14 items-center justify-center rounded-2xl bg-white/15">
-            <CheckCircle className="h-7 w-7 text-primary-foreground" />
-          </View>
-        </View>
-        <View className="mt-5 h-2 overflow-hidden rounded-full bg-white/20">
-          <View
-            className="h-full rounded-full bg-white"
-            style={{
-              width: `${medications.length ? (takenCount / medications.length) * 100 : 0}%`,
-            }}
-          />
-        </View>
-      </View>
-
-      <View className="mb-2">
-        <View className="flex-row items-center justify-between mb-3">
-          <Text className="text-lg font-semibold text-foreground">
-            Today's Medications
-          </Text>
-          <Text className="text-xs font-medium text-primary">
-            {takenCount} / {medications.length} taken
-          </Text>
-        </View>
-        {medications.map((medication) => (
-          <MedicationItem
-            key={medication.id}
-            {...medication}
-            onPress={() => toggleMedication(medication.id)}
-          />
-        ))}
-      </View>
-
-      <View className="mt-4">
-        <SectionHeader title="Quick actions" className="mb-4" />
-        <View className="flex-row flex-wrap justify-between">
-          {quickActions.map(({ label, icon: Icon, color, background }) => (
-            <Pressable
-              key={label}
-              className="mb-3 w-[48%] rounded-2xl border border-border bg-card p-4"
+      ) : (
+        <View className="mt-6">
+          {medications.map((med) => (
+            <View
+              key={med.id}
+              className="mb-3 flex-row items-center rounded-2xl border border-border bg-card p-4"
             >
-              <View
-                className={`mb-3 h-10 w-10 items-center justify-center rounded-xl ${background}`}
+              <Pressable
+                onPress={() => toggleTaken(med.id)}
+                className="flex-1"
               >
-                <Icon className={`h-5 w-5 ${color}`} />
-              </View>
-              <View className="flex-row items-center justify-between">
-                <Text className="flex-1 text-sm font-medium text-foreground">
-                  {label}
+                <Text className="font-semibold text-foreground">
+                  {med.name}
                 </Text>
-                <ChevronRight className="ml-1 h-4 w-4 text-muted-foreground" />
-              </View>
-            </Pressable>
+                <Text className="mt-0.5 text-xs text-muted-foreground">
+                  {med.dosage} · {med.time} · {med.taken ? "Taken" : "Pending"}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => deleteMedication(med.id)}
+                className="p-2"
+              >
+                <Trash2 size={18} color={iconColor} />
+              </Pressable>
+            </View>
           ))}
         </View>
-      </View>
-
-      <View className="mt-4">
-        <SectionHeader title="Wellness tip" className="mb-4" />
-        <Card className="flex-row items-start">
-          <View className="mr-3 h-10 w-10 items-center justify-center rounded-xl bg-sky-500/10">
-            <Droplet className="h-5 w-5 text-sky-600" />
-          </View>
-          <View className="flex-1">
-            <Text className="font-semibold text-foreground">Stay hydrated</Text>
-            <Text className="mt-1 text-sm leading-5 text-muted-foreground">
-              Drink water regularly throughout the day to support your
-              wellbeing.
-            </Text>
-          </View>
-        </Card>
-      </View>
+      )}
     </ScrollView>
   );
 }

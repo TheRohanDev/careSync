@@ -1,22 +1,34 @@
 import React, { useCallback, useState, useEffect } from "react";
-import { Pressable, Text, View, useColorScheme } from "react-native";
+import { Platform, Pressable, Text, View, useColorScheme } from "react-native";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { useColorScheme as useNativeWindColorScheme } from "nativewind";
+import {
+  Host,
+  NavigationBar,
+  NavigationBarItem,
+  RNHostView,
+  Text as ComposeText,
+} from "@expo/ui/jetpack-compose";
+import OnboardingScreen from "./src/screens/OnboardingScreen";
 import HomeScreen from "./src/screens/HomeScreen";
-import ProfileScreen from "./src/screens/ProfileScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
-import { Home, User, Settings } from "lucide-react-native";
+import { Home, Settings } from "lucide-react-native";
 import useHardwareBack from "./src/hooks/useHardwareBack";
 
-type Screen = "home" | "profile" | "settings";
+type Screen = "home" | "settings";
+
+const STORAGE_KEY_NAME = "@caresync/user_name";
 
 export default function App() {
   const [themeMode, setThemeMode] = useState<"system" | "dark" | "light">(
     "system",
   );
   const [currentScreen, setCurrentScreen] = useState<Screen>("home");
+  const [userName, setUserName] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const systemColorScheme = useColorScheme();
   const { setColorScheme } = useNativeWindColorScheme();
 
@@ -34,7 +46,19 @@ export default function App() {
   }, [themeMode, setColorScheme]);
 
   useEffect(() => {
-    SplashScreen.hideAsync().catch(() => {});
+    AsyncStorage.getItem(STORAGE_KEY_NAME)
+      .then((saved) => {
+        if (saved) setUserName(saved);
+      })
+      .finally(() => {
+        setLoading(false);
+        SplashScreen.hideAsync().catch(() => {});
+      });
+  }, []);
+
+  const handleOnboardingComplete = useCallback(async (name: string) => {
+    await AsyncStorage.setItem(STORAGE_KEY_NAME, name);
+    setUserName(name);
   }, []);
 
   const onHardwareBack = useCallback(() => {
@@ -46,10 +70,28 @@ export default function App() {
   }, [currentScreen]);
   useHardwareBack(onHardwareBack);
 
+  if (loading) {
+    return null;
+  }
+
+  if (!userName) {
+    return (
+      <SafeAreaProvider>
+        <View
+          className={`flex-1 ${resolvedTheme === "dark" ? "dark bg-background" : "bg-background"}`}
+        >
+          <StatusBar style={resolvedTheme === "dark" ? "light" : "dark"} />
+          <OnboardingScreen
+            darkMode={resolvedTheme === "dark"}
+            onComplete={handleOnboardingComplete}
+          />
+        </View>
+      </SafeAreaProvider>
+    );
+  }
+
   const renderScreen = () => {
     switch (currentScreen) {
-      case "profile":
-        return <ProfileScreen />;
       case "settings":
         return (
           <SettingsScreen
@@ -60,59 +102,90 @@ export default function App() {
           />
         );
       default:
-        return <HomeScreen />;
+        return (
+          <HomeScreen
+            userName={userName}
+            darkMode={resolvedTheme === "dark"}
+          />
+        );
     }
   };
 
-  const renderBottomTab = () => (
-    <View className="flex-row items-center justify-around border-t border-border bg-background px-4 py-3">
-      <Pressable
-        onPress={() => setCurrentScreen("home")}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: currentScreen === "home" }}
-        className="min-w-16 items-center py-1"
-      >
-        <Home
-          className={`h-5 w-5 ${currentScreen === "home" ? "text-primary" : "text-muted-foreground"}`}
-        />
-        <Text
-          className={`mt-1 text-xs font-medium ${currentScreen === "home" ? "text-primary" : "text-muted-foreground"}`}
+  const renderBottomTab = () => {
+    if (Platform.OS === "android") {
+      const iconColor = resolvedTheme === "dark" ? "#E2E8F0" : "#1E293B";
+      return (
+        <Host
+          matchContents={{ vertical: true }}
+          colorScheme={resolvedTheme}
         >
-          Home
-        </Text>
-      </Pressable>
-      <Pressable
-        onPress={() => setCurrentScreen("profile")}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: currentScreen === "profile" }}
-        className="min-w-16 items-center py-1"
-      >
-        <User
-          className={`h-5 w-5 ${currentScreen === "profile" ? "text-primary" : "text-muted-foreground"}`}
-        />
-        <Text
-          className={`mt-1 text-xs font-medium ${currentScreen === "profile" ? "text-primary" : "text-muted-foreground"}`}
+          <NavigationBar>
+            <NavigationBarItem
+              selected={currentScreen === "home"}
+              onClick={() => setCurrentScreen("home")}
+            >
+              <NavigationBarItem.Icon>
+                <RNHostView matchContents>
+                  <Home size={22} color={iconColor} />
+                </RNHostView>
+              </NavigationBarItem.Icon>
+              <NavigationBarItem.Label>
+                <ComposeText>Home</ComposeText>
+              </NavigationBarItem.Label>
+            </NavigationBarItem>
+            <NavigationBarItem
+              selected={currentScreen === "settings"}
+              onClick={() => setCurrentScreen("settings")}
+            >
+              <NavigationBarItem.Icon>
+                <RNHostView matchContents>
+                  <Settings size={22} color={iconColor} />
+                </RNHostView>
+              </NavigationBarItem.Icon>
+              <NavigationBarItem.Label>
+                <ComposeText>Settings</ComposeText>
+              </NavigationBarItem.Label>
+            </NavigationBarItem>
+          </NavigationBar>
+        </Host>
+      );
+    }
+
+    return (
+      <View className="flex-row items-center justify-around border-t border-border bg-background px-4 py-3">
+        <Pressable
+          onPress={() => setCurrentScreen("home")}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: currentScreen === "home" }}
+          className="min-w-16 items-center py-1"
         >
-          Profile
-        </Text>
-      </Pressable>
-      <Pressable
-        onPress={() => setCurrentScreen("settings")}
-        accessibilityRole="tab"
-        accessibilityState={{ selected: currentScreen === "settings" }}
-        className="min-w-16 items-center py-1"
-      >
-        <Settings
-          className={`h-5 w-5 ${currentScreen === "settings" ? "text-primary" : "text-muted-foreground"}`}
-        />
-        <Text
-          className={`mt-1 text-xs font-medium ${currentScreen === "settings" ? "text-primary" : "text-muted-foreground"}`}
+          <Home
+            className={`h-5 w-5 ${currentScreen === "home" ? "text-primary" : "text-muted-foreground"}`}
+          />
+          <Text
+            className={`mt-1 text-xs font-medium ${currentScreen === "home" ? "text-primary" : "text-muted-foreground"}`}
+          >
+            Home
+          </Text>
+        </Pressable>
+        <Pressable
+          onPress={() => setCurrentScreen("settings")}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: currentScreen === "settings" }}
+          className="min-w-16 items-center py-1"
         >
-          Settings
-        </Text>
-      </Pressable>
-    </View>
-  );
+          <Settings
+            className={`h-5 w-5 ${currentScreen === "settings" ? "text-primary" : "text-muted-foreground"}`}
+          />
+          <Text
+            className={`mt-1 text-xs font-medium ${currentScreen === "settings" ? "text-primary" : "text-muted-foreground"}`}
+          >
+            Settings
+          </Text>
+        </Pressable>
+      </View>
+    );
+  };
 
   return (
     <SafeAreaProvider>

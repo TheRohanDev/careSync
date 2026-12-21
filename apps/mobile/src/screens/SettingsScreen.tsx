@@ -1,5 +1,23 @@
 import React, { useState } from "react";
-import { View, Text, Pressable, ScrollView, Switch } from "react-native";
+import {
+  Platform,
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  Switch,
+} from "react-native";
+import {
+  Card as ComposeCard,
+  Column as ComposeColumn,
+  HorizontalDivider,
+  Host,
+  ListItem as ComposeListItem,
+  Spacer as ComposeSpacer,
+  Switch as ComposeSwitch,
+  Text as ComposeText,
+} from "@expo/ui/jetpack-compose";
+import { fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
 import {
   Bell,
   ChevronRight,
@@ -20,6 +38,116 @@ export default function SettingsScreen({
   onDarkModeChange,
 }: SettingsScreenProps) {
   const [notifications, setNotifications] = useState(true);
+
+  if (Platform.OS === "android") {
+    return (
+      <ScrollView className="flex-1 bg-background">
+        <Host
+          matchContents={{ vertical: true }}
+          colorScheme={darkMode ? "dark" : "light"}
+        >
+          <ComposeColumn modifiers={[fillMaxWidth(), padding(20, 24, 20, 28)]}>
+            <ComposeText style={{ typography: "headlineMedium" }}>
+              Settings
+            </ComposeText>
+            <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
+
+            <ComposeText style={{ typography: "titleMedium" }}>
+              Preferences
+            </ComposeText>
+            <ComposeText style={{ typography: "bodySmall" }}>
+              Make CareSync work the way you do
+            </ComposeText>
+            <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+
+            <ComposeCard modifiers={[fillMaxWidth()]}>
+              <ComposeColumn modifiers={[fillMaxWidth()]}>
+                <ComposeListItem modifiers={[fillMaxWidth()]}>
+                  <ComposeListItem.HeadlineContent>
+                    <ComposeText style={{ typography: "titleSmall" }}>
+                      Notifications
+                    </ComposeText>
+                  </ComposeListItem.HeadlineContent>
+                  <ComposeListItem.SupportingContent>
+                    <ComposeText style={{ typography: "bodySmall" }}>
+                      Medication and appointment reminders
+                    </ComposeText>
+                  </ComposeListItem.SupportingContent>
+                  <ComposeListItem.TrailingContent>
+                    <ComposeSwitch
+                      value={notifications}
+                      onCheckedChange={setNotifications}
+                    />
+                  </ComposeListItem.TrailingContent>
+                </ComposeListItem>
+                <HorizontalDivider modifiers={[padding(16, 0, 16, 0)]} />
+                <ComposeListItem modifiers={[fillMaxWidth()]}>
+                  <ComposeListItem.HeadlineContent>
+                    <ComposeText style={{ typography: "titleSmall" }}>
+                      Dark mode
+                    </ComposeText>
+                  </ComposeListItem.HeadlineContent>
+                  <ComposeListItem.SupportingContent>
+                    <ComposeText style={{ typography: "bodySmall" }}>
+                      Use a darker appearance
+                    </ComposeText>
+                  </ComposeListItem.SupportingContent>
+                  <ComposeListItem.TrailingContent>
+                    <ComposeSwitch
+                      value={darkMode}
+                      onCheckedChange={onDarkModeChange}
+                    />
+                  </ComposeListItem.TrailingContent>
+                </ComposeListItem>
+              </ComposeColumn>
+            </ComposeCard>
+
+            <ComposeSpacer modifiers={[padding(0, 16, 0, 0)]} />
+
+            <ComposeText style={{ typography: "titleMedium" }}>
+              Support & privacy
+            </ComposeText>
+            <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+
+            <ComposeCard modifiers={[fillMaxWidth()]}>
+              <ComposeColumn modifiers={[fillMaxWidth()]}>
+                <ComposeListItem modifiers={[fillMaxWidth()]}>
+                  <ComposeListItem.HeadlineContent>
+                    <ComposeText style={{ typography: "titleSmall" }}>
+                      Privacy policy
+                    </ComposeText>
+                  </ComposeListItem.HeadlineContent>
+                  <ComposeListItem.SupportingContent>
+                    <ComposeText style={{ typography: "bodySmall" }}>
+                      How we protect your information
+                    </ComposeText>
+                  </ComposeListItem.SupportingContent>
+                </ComposeListItem>
+                <HorizontalDivider modifiers={[padding(16, 0, 16, 0)]} />
+                <ComposeListItem modifiers={[fillMaxWidth()]}>
+                  <ComposeListItem.HeadlineContent>
+                    <ComposeText style={{ typography: "titleSmall" }}>
+                      Help & support
+                    </ComposeText>
+                  </ComposeListItem.HeadlineContent>
+                  <ComposeListItem.SupportingContent>
+                    <ComposeText style={{ typography: "bodySmall" }}>
+                      Get help with CareSync
+                    </ComposeText>
+                  </ComposeListItem.SupportingContent>
+                </ComposeListItem>
+              </ComposeColumn>
+            </ComposeCard>
+
+            <ComposeSpacer modifiers={[padding(0, 16, 0, 0)]} />
+            <ComposeText style={{ typography: "labelSmall" }}>
+              CareSync · Version 0.1.0
+            </ComposeText>
+          </ComposeColumn>
+        </Host>
+      </ScrollView>
+    );
+  }
 
   return (
     <ScrollView
