@@ -1,6 +1,12 @@
 import React from "react";
-import { Pressable, Text, View } from "react-native";
-import { RNHostView } from "@expo/ui/jetpack-compose";
+import {
+  IconButton,
+  RNHostView,
+  Row as ComposeRow,
+  Spacer as ComposeSpacer,
+  Text as ComposeText,
+} from "@expo/ui/jetpack-compose";
+import { fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
 import { Minus, Plus } from "lucide-react-native";
 import { DosageUnit } from "@/constants/medications";
 
@@ -18,58 +24,29 @@ export default function DosageStepper({
   onChange,
 }: DosageStepperProps) {
   const iconColor = darkMode ? "#E5E5E5" : "#262626";
-  const borderColor = darkMode ? "#404040" : "#D4D4D4";
   const step = unit === "mg" || unit === "mcg" || unit === "IU" ? 50 : 1;
 
   return (
-    <RNHostView matchContents>
-      <View
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          width: "100%",
-          paddingVertical: 6,
-        }}
-      >
-        <Pressable
-          onPress={() => onChange(Math.max(1, amount - step))}
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 999,
-            borderWidth: 1,
-            borderColor,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
+    <ComposeRow
+      horizontalArrangement="spaceBetween"
+      verticalAlignment="center"
+      modifiers={[fillMaxWidth(), padding(0, 4, 0, 4)]}
+    >
+      <IconButton onClick={() => onChange(Math.max(1, amount - step))}>
+        <RNHostView matchContents>
           <Minus size={18} color={iconColor} />
-        </Pressable>
-        <Text
-          style={{
-            fontSize: 18,
-            fontWeight: "600",
-            color: darkMode ? "#F5F5F5" : "#171717",
-          }}
-        >
-          {amount} {unit}
-        </Text>
-        <Pressable
-          onPress={() => onChange(amount + step)}
-          style={{
-            width: 40,
-            height: 40,
-            borderRadius: 999,
-            borderWidth: 1,
-            borderColor,
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
+        </RNHostView>
+      </IconButton>
+      <ComposeSpacer modifiers={[padding(4, 0, 0, 0)]} />
+      <ComposeText style={{ typography: "titleMedium" }}>
+        {`${amount} ${unit}`}
+      </ComposeText>
+      <ComposeSpacer modifiers={[padding(4, 0, 0, 0)]} />
+      <IconButton onClick={() => onChange(amount + step)}>
+        <RNHostView matchContents>
           <Plus size={18} color={iconColor} />
-        </Pressable>
-      </View>
-    </RNHostView>
+        </RNHostView>
+      </IconButton>
+    </ComposeRow>
   );
 }

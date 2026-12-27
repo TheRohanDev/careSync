@@ -27,13 +27,13 @@ import useHardwareBack from "./src/hooks/useHardwareBack";
 import { checkForUpdates } from "./src/utils/checkUpdate";
 
 type Screen = "home" | "settings";
+type ThemeMode = "system" | "light" | "dark";
 
 const STORAGE_KEY_NAME = "@caresync/user_name";
+const STORAGE_KEY_THEME = "@caresync/theme_mode";
 
 export default function App() {
-  const [themeMode, setThemeMode] = useState<"system" | "dark" | "light">(
-    "system",
-  );
+  const [themeMode, setThemeMode] = useState<ThemeMode>("system");
   const [currentScreen, setCurrentScreen] = useState<Screen>("home");
   const [userName, setUserName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -48,10 +48,13 @@ export default function App() {
       : themeMode;
 
   useEffect(() => {
-    if (themeMode !== "system") {
-      setColorScheme(themeMode);
-    }
-  }, [themeMode, setColorScheme]);
+    setColorScheme(resolvedTheme);
+  }, [resolvedTheme, setColorScheme]);
+
+  const handleThemeModeChange = useCallback((mode: ThemeMode) => {
+    setThemeMode(mode);
+    AsyncStorage.setItem(STORAGE_KEY_THEME, mode).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (Platform.OS === "android" && Platform.Version >= 33) {
@@ -72,9 +75,19 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    AsyncStorage.getItem(STORAGE_KEY_NAME)
-      .then((saved) => {
-        if (saved) setUserName(saved);
+    Promise.all([
+      AsyncStorage.getItem(STORAGE_KEY_NAME),
+      AsyncStorage.getItem(STORAGE_KEY_THEME),
+    ])
+      .then(([savedName, savedTheme]) => {
+        if (savedName) setUserName(savedName);
+        if (
+          savedTheme === "system" ||
+          savedTheme === "light" ||
+          savedTheme === "dark"
+        ) {
+          setThemeMode(savedTheme);
+        }
       })
       .finally(() => {
         setLoading(false);
@@ -122,9 +135,8 @@ export default function App() {
         return (
           <SettingsScreen
             darkMode={resolvedTheme === "dark"}
-            onDarkModeChange={(enabled) =>
-              setThemeMode(enabled ? "dark" : "light")
-            }
+            themeMode={themeMode}
+            onThemeModeChange={handleThemeModeChange}
           />
         );
       default:

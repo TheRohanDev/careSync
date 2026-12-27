@@ -1,9 +1,9 @@
 import React from "react";
-import { Pressable } from "react-native";
 import {
   Card as ComposeCard,
   Checkbox as ComposeCheckbox,
   Column as ComposeColumn,
+  IconButton,
   ListItem as ComposeListItem,
   RNHostView,
   Row as ComposeRow,
@@ -11,13 +11,14 @@ import {
   Text as ComposeText,
 } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
-import { Trash2 } from "lucide-react-native";
+import { Pencil, Trash2 } from "lucide-react-native";
 import { Medication, getTypeIcon } from "@/constants/medications";
 
 type ReminderListProps = {
   medications: Medication[];
   darkMode: boolean;
   onToggle: (id: string) => void;
+  onEdit: (med: Medication) => void;
   onDelete: (id: string) => void;
 };
 
@@ -25,6 +26,7 @@ export default function ReminderList({
   medications,
   darkMode,
   onToggle,
+  onEdit,
   onDelete,
 }: ReminderListProps) {
   const iconColor = darkMode ? "#E5E5E5" : "#262626";
@@ -75,15 +77,18 @@ export default function ReminderList({
                 </ComposeText>
               </ComposeListItem.SupportingContent>
               <ComposeListItem.TrailingContent>
-                <RNHostView matchContents>
-                  <Pressable
-                    onPress={() => onDelete(med.id)}
-                    accessibilityLabel={`Delete ${med.name}`}
-                    className="p-2"
-                  >
-                    <Trash2 size={18} color={iconColor} />
-                  </Pressable>
-                </RNHostView>
+                <ComposeRow>
+                  <IconButton onClick={() => onEdit(med)}>
+                    <RNHostView matchContents>
+                      <Pencil size={18} color={iconColor} />
+                    </RNHostView>
+                  </IconButton>
+                  <IconButton onClick={() => onDelete(med.id)}>
+                    <RNHostView matchContents>
+                      <Trash2 size={18} color={iconColor} />
+                    </RNHostView>
+                  </IconButton>
+                </ComposeRow>
               </ComposeListItem.TrailingContent>
             </ComposeListItem>
           );

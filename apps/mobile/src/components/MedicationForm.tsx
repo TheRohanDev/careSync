@@ -1,10 +1,11 @@
 import React, { useState } from "react";
-import { Pressable, Text } from "react-native";
 import {
   Button as ComposeButton,
   Card as ComposeCard,
   Column as ComposeColumn,
+  FilterChip,
   FlowRow,
+  HorizontalDivider,
   OutlinedTextField,
   RNHostView,
   Row as ComposeRow,
@@ -14,7 +15,7 @@ import {
 } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
 import { Clock } from "lucide-react-native";
-import ChipGroup from "@/components/ChipGroup";
+import DropdownSelect from "@/components/DropdownSelect";
 import DosageStepper from "@/components/DosageStepper";
 import {
   DOSAGE_UNITS,
@@ -30,6 +31,7 @@ import {
 type MedicationFormProps = {
   darkMode: boolean;
   selectedDate: Date;
+  initialMedication?: Medication | null;
   onOpenTimePicker: () => void;
   onSave: (med: Medication) => void;
 };
@@ -37,27 +39,33 @@ type MedicationFormProps = {
 export default function MedicationForm({
   darkMode,
   selectedDate,
+  initialMedication,
   onOpenTimePicker,
   onSave,
 }: MedicationFormProps) {
-  const [name, setName] = useState("");
-  const [dosageAmount, setDosageAmount] = useState(100);
-  const [dosageUnit, setDosageUnit] = useState<DosageUnit>("mg");
-  const [medType, setMedType] = useState<MedicineType>("Tablet");
-  const [repeat, setRepeat] = useState<RepeatOption>("Daily");
-  const nativeNameState = useNativeState("");
+  const [name, setName] = useState(initialMedication?.name ?? "");
+  const [dosageAmount, setDosageAmount] = useState(
+    initialMedication?.dosageAmount ?? 100,
+  );
+  const [dosageUnit, setDosageUnit] = useState<DosageUnit>(
+    initialMedication?.dosageUnit ?? "mg",
+  );
+  const [medType, setMedType] = useState<MedicineType>(
+    initialMedication?.type ?? "Tablet",
+  );
+  const [repeat, setRepeat] = useState<RepeatOption>(
+    initialMedication?.repeat ?? "Daily",
+  );
+  const nativeNameState = useNativeState(initialMedication?.name ?? "");
 
   const iconColor = darkMode ? "#E5E5E5" : "#262626";
   const btnIconColor = darkMode ? "#171717" : "#FFFFFF";
-  const borderColor = darkMode ? "#404040" : "#D4D4D4";
-  const activeBg = darkMode ? "#F5F5F5" : "#171717";
-  const activeFg = darkMode ? "#171717" : "#FFFFFF";
 
   const handleSave = () => {
     const trimmed = name.trim();
     if (!trimmed) return;
     onSave({
-      id: Date.now().toString(),
+      id: initialMedication?.id ?? Date.now().toString(),
       name: trimmed,
       dosageAmount,
       dosageUnit,
@@ -65,7 +73,7 @@ export default function MedicationForm({
       timeIso: selectedDate.toISOString(),
       timeLabel: formatTime(selectedDate),
       repeat,
-      taken: false,
+      taken: initialMedication?.taken ?? false,
     });
   };
 
@@ -85,40 +93,26 @@ export default function MedicationForm({
 
         <ComposeSpacer modifiers={[padding(0, 14, 0, 0)]} />
         <ComposeText style={{ typography: "labelMedium" }}>Type</ComposeText>
-        <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+        <ComposeSpacer modifiers={[padding(0, 6, 0, 0)]} />
         <FlowRow>
           {MEDICINE_TYPES.map(({ key, Icon }) => {
             const isSelected = medType === key;
             return (
-              <RNHostView key={key} matchContents>
-                <Pressable
-                  onPress={() => setMedType(key)}
-                  accessibilityLabel={key}
-                  style={{
-                    alignItems: "center",
-                    paddingHorizontal: 12,
-                    paddingVertical: 8,
-                    marginRight: 8,
-                    marginBottom: 8,
-                    borderRadius: 12,
-                    borderWidth: 1,
-                    borderColor: isSelected ? activeBg : borderColor,
-                    backgroundColor: isSelected ? activeBg : "transparent",
-                  }}
-                >
-                  <Icon size={20} color={isSelected ? activeFg : iconColor} />
-                  <Text
-                    style={{
-                      marginTop: 4,
-                      fontSize: 11,
-                      fontWeight: isSelected ? "600" : "400",
-                      color: isSelected ? activeFg : iconColor,
-                    }}
-                  >
-                    {key}
-                  </Text>
-                </Pressable>
-              </RNHostView>
+              <FilterChip
+                key={key}
+                selected={isSelected}
+                onClick={() => setMedType(key)}
+                modifiers={[padding(0, 0, 8, 4)]}
+              >
+                <FilterChip.LeadingIcon>
+                  <RNHostView matchContents>
+                    <Icon size={16} color={iconColor} />
+                  </RNHostView>
+                </FilterChip.LeadingIcon>
+                <FilterChip.Label>
+                  <ComposeText>{key}</ComposeText>
+                </FilterChip.Label>
+              </FilterChip>
             );
           })}
         </FlowRow>
@@ -131,20 +125,29 @@ export default function MedicationForm({
           onChange={setDosageAmount}
         />
 
-        <ComposeSpacer modifiers={[padding(0, 10, 0, 0)]} />
-        <ChipGroup
+        <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+        <DropdownSelect
+          label="Unit"
           options={DOSAGE_UNITS}
           selected={dosageUnit}
+          darkMode={darkMode}
           onSelect={(u) => {
             setDosageUnit(u);
             setDosageAmount(
               u === "mg" || u === "IU" ? 100 : u === "mcg" ? 50 : 1,
             );
           }}
+        />
+        <HorizontalDivider />
+        <DropdownSelect
+          label="Repeat"
+          options={REPEAT_OPTIONS}
+          selected={repeat}
           darkMode={darkMode}
+          onSelect={setRepeat}
         />
 
-        <ComposeSpacer modifiers={[padding(0, 10, 0, 0)]} />
+        <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
         <ComposeButton onClick={onOpenTimePicker} modifiers={[fillMaxWidth()]}>
           <ComposeRow>
             <RNHostView matchContents>
@@ -156,20 +159,12 @@ export default function MedicationForm({
         </ComposeButton>
 
         <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
-        <ChipGroup
-          options={REPEAT_OPTIONS}
-          selected={repeat}
-          onSelect={setRepeat}
-          darkMode={darkMode}
-        />
-
-        <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
         <ComposeButton
           enabled={name.trim().length > 0}
           onClick={handleSave}
           modifiers={[fillMaxWidth()]}
         >
-          <ComposeText>Save</ComposeText>
+          <ComposeText>{initialMedication ? "Update" : "Save"}</ComposeText>
         </ComposeButton>
       </ComposeColumn>
     </ComposeCard>

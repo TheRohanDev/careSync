@@ -1,5 +1,13 @@
 import React, { useEffect, useState } from "react";
-import { Platform, View, Text, Pressable, ScrollView, Switch } from "react-native";
+import {
+  Platform,
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  Switch,
+  Vibration,
+} from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   Button as ComposeButton,
@@ -21,7 +29,7 @@ import {
   Moon,
 } from "lucide-react-native";
 import Card from "@/components/Card";
-import ChipGroup from "@/components/ChipGroup";
+import DropdownSelect from "@/components/DropdownSelect";
 import SectionHeader from "@/components/SectionHeader";
 import {
   RINGTONE_OPTIONS,
@@ -31,9 +39,27 @@ import {
 } from "@/constants/medications";
 import { checkForUpdates } from "@/utils/checkUpdate";
 
+type ThemeMode = "system" | "light" | "dark";
+
+const THEME_LABELS = ["System", "Light", "Dark"] as const;
+type ThemeLabel = (typeof THEME_LABELS)[number];
+
+const MODE_TO_LABEL: Record<ThemeMode, ThemeLabel> = {
+  system: "System",
+  light: "Light",
+  dark: "Dark",
+};
+
+const LABEL_TO_MODE: Record<ThemeLabel, ThemeMode> = {
+  System: "system",
+  Light: "light",
+  Dark: "dark",
+};
+
 type SettingsScreenProps = {
   darkMode: boolean;
-  onDarkModeChange: (enabled: boolean) => void;
+  themeMode: ThemeMode;
+  onThemeModeChange: (mode: ThemeMode) => void;
 };
 
 const STORAGE_KEY_ALARM = "@caresync/alarm_settings";
@@ -56,7 +82,8 @@ const DEFAULT_SETTINGS: AlarmSettings = {
 
 export default function SettingsScreen({
   darkMode,
-  onDarkModeChange,
+  themeMode,
+  onThemeModeChange,
 }: SettingsScreenProps) {
   const [settings, setSettings] = useState<AlarmSettings>(DEFAULT_SETTINGS);
 
@@ -162,36 +189,32 @@ export default function SettingsScreen({
                     />
                   </ComposeListItem.TrailingContent>
                 </ComposeListItem>
-              </ComposeColumn>
-            </ComposeCard>
-
-            <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
-            <ComposeCard modifiers={[fillMaxWidth()]}>
-              <ComposeColumn
-                modifiers={[fillMaxWidth(), padding(16, 16, 16, 12)]}
-              >
-                <ComposeText style={{ typography: "labelLarge" }}>
-                  Snooze duration
-                </ComposeText>
-                <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
-                <ChipGroup
+                <HorizontalDivider modifiers={[padding(16, 0, 16, 0)]} />
+                <DropdownSelect
+                  label="Snooze duration"
                   options={SNOOZE_OPTIONS}
                   selected={settings.snooze}
-                  onSelect={(v) => updateSettings({ snooze: v })}
                   darkMode={darkMode}
+                  onSelect={(v) => updateSettings({ snooze: v })}
                 />
                 {settings.soundEnabled && (
                   <>
-                    <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
-                    <ComposeText style={{ typography: "labelLarge" }}>
-                      Ringtone
-                    </ComposeText>
-                    <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
-                    <ChipGroup
+                    <HorizontalDivider modifiers={[padding(16, 0, 16, 0)]} />
+                    <DropdownSelect
+                      label="Ringtone"
                       options={RINGTONE_OPTIONS}
                       selected={settings.ringtone}
-                      onSelect={(v) => updateSettings({ ringtone: v })}
                       darkMode={darkMode}
+                      onSelect={(v) => updateSettings({ ringtone: v })}
+                      onPreview={(tone) => {
+                        Vibration.vibrate(
+                          tone === "Urgent beep"
+                            ? [0, 120, 80, 120]
+                            : tone === "Alarm tone"
+                              ? 200
+                              : 80,
+                        );
+                      }}
                     />
                   </>
                 )}
@@ -206,24 +229,13 @@ export default function SettingsScreen({
             </ComposeText>
             <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
             <ComposeCard modifiers={[fillMaxWidth()]}>
-              <ComposeListItem modifiers={[fillMaxWidth()]}>
-                <ComposeListItem.HeadlineContent>
-                  <ComposeText style={{ typography: "titleSmall" }}>
-                    Dark mode
-                  </ComposeText>
-                </ComposeListItem.HeadlineContent>
-                <ComposeListItem.SupportingContent>
-                  <ComposeText style={{ typography: "bodySmall" }}>
-                    Use a darker appearance
-                  </ComposeText>
-                </ComposeListItem.SupportingContent>
-                <ComposeListItem.TrailingContent>
-                  <ComposeSwitch
-                    value={darkMode}
-                    onCheckedChange={onDarkModeChange}
-                  />
-                </ComposeListItem.TrailingContent>
-              </ComposeListItem>
+              <DropdownSelect
+                label="Theme"
+                options={THEME_LABELS}
+                selected={MODE_TO_LABEL[themeMode]}
+                darkMode={darkMode}
+                onSelect={(label) => onThemeModeChange(LABEL_TO_MODE[label])}
+              />
             </ComposeCard>
 
             <ComposeSpacer modifiers={[padding(0, 16, 0, 0)]} />
@@ -235,7 +247,7 @@ export default function SettingsScreen({
             </ComposeButton>
             <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
             <ComposeText style={{ typography: "labelSmall" }}>
-              CareSync · Version 0.3.0
+              CareSync · Version 0.4.0
             </ComposeText>
           </ComposeColumn>
         </Host>
@@ -286,7 +298,12 @@ export default function SettingsScreen({
               Use a darker appearance
             </Text>
           </View>
-          <Switch value={darkMode} onValueChange={onDarkModeChange} />
+          <Switch
+            value={darkMode}
+            onValueChange={(enabled) =>
+              onThemeModeChange(enabled ? "dark" : "light")
+            }
+          />
         </View>
       </Card>
 
@@ -322,7 +339,7 @@ export default function SettingsScreen({
         ))}
       </Card>
       <Text className="mt-6 text-center text-xs text-muted-foreground">
-        CareSync · Version 0.3.0
+        CareSync · Version 0.4.0
       </Text>
     </ScrollView>
   );

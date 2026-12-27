@@ -1,5 +1,12 @@
-import React, { useEffect, useState } from "react";
-import { Platform, View, Text, Pressable, ScrollView } from "react-native";
+import React, { useEffect, useRef, useState } from "react";
+import {
+  Platform,
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  Vibration,
+} from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
   Button as ComposeButton,
@@ -16,8 +23,9 @@ import {
 import { fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
 import { Plus, Trash2 } from "lucide-react-native";
 import MedicationForm from "@/components/MedicationForm";
+import ReminderAlertModal from "@/components/ReminderAlertModal";
 import ReminderList from "@/components/ReminderList";
-import { Medication, getTypeIcon } from "@/constants/medications";
+import { Medication, formatTime, getTypeIcon } from "@/constants/medications";
 
 type HomeScreenProps = {
   userName: string;
@@ -29,8 +37,51 @@ const STORAGE_KEY_MEDS = "@caresync/medications";
 export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
   const [medications, setMedications] = useState<Medication[]>([]);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [editingMed, setEditingMed] = useState<Medication | null>(null);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
+  const [activeAlert, setActiveAlert] = useState<Medication | null>(null);
+  const triggeredRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    const checkDueReminders = () => {
+      const now = new Date();
+      const nowKey = `${now.getHours()}:${now.getMinutes()}`;
+      const due = medications.find((m) => {
+        if (m.taken) return false;
+        const d = new Date(m.timeIso);
+        const medKey = `${d.getHours()}:${d.getMinutes()}`;
+        const triggerKey = `${m.id}-${now.toDateString()}-${medKey}`;
+        if (medKey === nowKey && !triggeredRef.current.has(triggerKey)) {
+          triggeredRef.current.add(triggerKey);
+          return true;
+        }
+        return false;
+      });
+      if (due && !activeAlert) {
+        Vibration.vibrate([0, 250, 150, 250]);
+        setActiveAlert(due);
+      }
+    };
+    const interval = setInterval(checkDueReminders, 15000);
+    return () => clearInterval(interval);
+  }, [medications, activeAlert]);
+
+  const handleSnooze = (id: string, minutes: number) => {
+    const nextTime = new Date(Date.now() + minutes * 60 * 1000);
+    persist(
+      medications.map((m) =>
+        m.id === id
+          ? {
+              ...m,
+              timeIso: nextTime.toISOString(),
+              timeLabel: formatTime(nextTime),
+            }
+          : m,
+      ),
+    );
+    setActiveAlert(null);
+  };
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY_MEDS).then((raw) => {
@@ -50,8 +101,19 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
   };
 
   const handleSave = (med: Medication) => {
-    persist([med, ...medications]);
+    if (editingMed) {
+      persist(medications.map((m) => (m.id === med.id ? med : m)));
+      setEditingMed(null);
+    } else {
+      persist([med, ...medications]);
+    }
     setShowAddForm(false);
+  };
+
+  const handleEdit = (med: Medication) => {
+    setEditingMed(med);
+    setSelectedDate(new Date(med.timeIso));
+    setShowAddForm(true);
   };
 
   const toggleTaken = (id: string) =>
@@ -119,7 +181,12 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
             )}
 
             <ComposeButton
-              onClick={() => setShowAddForm((prev) => !prev)}
+              onClick={() => {
+                if (showAddForm) {
+                  setEditingMed(null);
+                }
+                setShowAddForm((prev) => !prev);
+              }}
               modifiers={[fillMaxWidth()]}
             >
               <ComposeRow>
@@ -137,8 +204,10 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
               <>
                 <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
                 <MedicationForm
+                  key={editingMed?.id ?? "new"}
                   darkMode={darkMode}
                   selectedDate={selectedDate}
+                  initialMedication={editingMed}
                   onOpenTimePicker={() => setShowTimePicker(true)}
                   onSave={handleSave}
                 />
@@ -163,10 +232,45 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
               medications={medications}
               darkMode={darkMode}
               onToggle={toggleTaken}
+              onEdit={handleEdit}
               onDelete={deleteMedication}
             />
+            <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
+            <ComposeButton
+              onClick={() => {
+                Vibration.vibrate([0, 250, 150, 250]);
+                setActiveAlert(
+                  medications[0] ?? {
+                    id: "demo",
+                    name: "Sample Medicine",
+                    dosageAmount: 500,
+                    dosageUnit: "mg",
+                    type: "Tablet",
+                    timeIso: new Date().toISOString(),
+                    timeLabel: formatTime(new Date()),
+                    repeat: "Daily",
+                    taken: false,
+                  },
+                );
+              }}
+              modifiers={[fillMaxWidth()]}
+            >
+              <ComposeText>Test reminder</ComposeText>
+            </ComposeButton>
           </ComposeColumn>
         </Host>
+        <ReminderAlertModal
+          medication={activeAlert}
+          darkMode={darkMode}
+          onTaken={(id) => {
+            if (id !== "demo") toggleTaken(id);
+            setActiveAlert(null);
+          }}
+          onSnooze={(id, minutes) => {
+            if (id !== "demo") handleSnooze(id, minutes);
+            else setActiveAlert(null);
+          }}
+        />
       </ScrollView>
     );
   }
