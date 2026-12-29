@@ -1,14 +1,19 @@
 import React, { useState } from "react";
 import {
-  DropdownMenu,
-  DropdownMenuItem,
+  BasicAlertDialog,
+  Card as ComposeCard,
+  Column as ComposeColumn,
   IconButton,
   ListItem as ComposeListItem,
+  RadioButton,
   RNHostView,
+  Row as ComposeRow,
+  Spacer as ComposeSpacer,
   Text as ComposeText,
 } from "@expo/ui/jetpack-compose";
-import { fillMaxWidth } from "@expo/ui/jetpack-compose/modifiers";
-import { ChevronDown, Play } from "lucide-react-native";
+import { clickable, fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
+import { ChevronRight, Play } from "lucide-react-native";
+import { getThemeColors } from "@/constants/theme";
 
 type DropdownSelectProps<T extends string> = {
   label: string;
@@ -27,62 +32,79 @@ export default function DropdownSelect<T extends string>({
   onSelect,
   onPreview,
 }: DropdownSelectProps<T>) {
-  const [expanded, setExpanded] = useState(false);
-  const iconColor = darkMode ? "#E5E5E5" : "#262626";
+  const [visible, setVisible] = useState(false);
+  const colors = getThemeColors(darkMode);
+
+  const close = () => setVisible(false);
 
   return (
-    <DropdownMenu
-      expanded={expanded}
-      onDismissRequest={() => setExpanded(false)}
-      modifiers={[fillMaxWidth()]}
-    >
-      <DropdownMenu.Trigger>
-        <ComposeListItem modifiers={[fillMaxWidth()]}>
-          <ComposeListItem.HeadlineContent>
-            <ComposeText style={{ typography: "titleSmall" }}>
-              {label}
-            </ComposeText>
-          </ComposeListItem.HeadlineContent>
-          <ComposeListItem.SupportingContent>
-            <ComposeText style={{ typography: "bodySmall" }}>
-              {selected}
-            </ComposeText>
-          </ComposeListItem.SupportingContent>
-          <ComposeListItem.TrailingContent>
-            <IconButton onClick={() => setExpanded(true)}>
-              <RNHostView matchContents>
-                <ChevronDown size={18} color={iconColor} />
-              </RNHostView>
-            </IconButton>
-          </ComposeListItem.TrailingContent>
-        </ComposeListItem>
-      </DropdownMenu.Trigger>
-      <DropdownMenu.Items>
-        {options.map((option) => (
-          <DropdownMenuItem
-            key={option}
-            onClick={() => {
-              onSelect(option);
-              setExpanded(false);
-            }}
-          >
-            <DropdownMenuItem.Text>
-              <ComposeText>
-                {option === selected ? `${option} ✓` : option}
+    <>
+      <ComposeListItem modifiers={[fillMaxWidth()]}>
+        <ComposeListItem.HeadlineContent>
+          <ComposeText style={{ typography: "titleSmall" }}>
+            {label}
+          </ComposeText>
+        </ComposeListItem.HeadlineContent>
+        <ComposeListItem.SupportingContent>
+          <ComposeText style={{ typography: "bodySmall" }}>
+            {selected}
+          </ComposeText>
+        </ComposeListItem.SupportingContent>
+        <ComposeListItem.TrailingContent>
+          <IconButton onClick={() => setVisible(true)}>
+            <RNHostView matchContents>
+              <ChevronRight size={18} color={colors.muted} />
+            </RNHostView>
+          </IconButton>
+        </ComposeListItem.TrailingContent>
+      </ComposeListItem>
+
+      {visible && (
+        <BasicAlertDialog
+          onDismissRequest={close}
+          properties={{ dismissOnBackPress: true, dismissOnClickOutside: true }}
+        >
+          <ComposeCard modifiers={[fillMaxWidth()]}>
+            <ComposeColumn modifiers={[fillMaxWidth(), padding(16, 16, 16, 16)]}>
+              <ComposeText style={{ typography: "titleMedium" }}>
+                {label}
               </ComposeText>
-            </DropdownMenuItem.Text>
-            {onPreview && (
-              <DropdownMenuItem.TrailingIcon>
-                <IconButton onClick={() => onPreview(option)}>
-                  <RNHostView matchContents>
-                    <Play size={16} color={iconColor} />
-                  </RNHostView>
-                </IconButton>
-              </DropdownMenuItem.TrailingIcon>
-            )}
-          </DropdownMenuItem>
-        ))}
-      </DropdownMenu.Items>
-    </DropdownMenu>
+              <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+              {options.map((option) => {
+                const isSelected = option === selected;
+                const handlePick = () => {
+                  onSelect(option);
+                  close();
+                };
+                return (
+                  <ComposeRow
+                    key={option}
+                    verticalAlignment="center"
+                    modifiers={[
+                      fillMaxWidth(),
+                      clickable(handlePick),
+                      padding(0, 4, 0, 4),
+                    ]}
+                  >
+                    <RadioButton selected={isSelected} onClick={handlePick} />
+                    <ComposeSpacer modifiers={[padding(4, 0, 0, 0)]} />
+                    <ComposeText style={{ typography: "bodyLarge" }}>
+                      {option}
+                    </ComposeText>
+                    {onPreview && (
+                      <IconButton onClick={() => onPreview(option)}>
+                        <RNHostView matchContents>
+                          <Play size={16} color={colors.primary} />
+                        </RNHostView>
+                      </IconButton>
+                    )}
+                  </ComposeRow>
+                );
+              })}
+            </ComposeColumn>
+          </ComposeCard>
+        </BasicAlertDialog>
+      )}
+    </>
   );
 }

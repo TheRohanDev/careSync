@@ -73,7 +73,7 @@ export default function ReminderList({
               </ComposeListItem.HeadlineContent>
               <ComposeListItem.SupportingContent>
                 <ComposeText style={{ typography: "bodySmall" }}>
-                  {`${med.dosageAmount} ${med.dosageUnit} · ${med.type}${med.mealTiming ? ` · ${med.mealTiming}` : ""}\n${med.scheduleTimes?.length ? med.scheduleTimes.join(" · ") : med.timeLabel} · ${med.repeat}`}
+                  {`${med.dosageAmount} ${med.dosageUnit} · ${med.type}${med.mealTiming ? ` · ${med.mealTiming}` : ""}\n${med.scheduleTimes?.length ? med.scheduleTimes.join(" · ") : med.timeLabel} · ${med.repeat === "Selected days" && med.selectedDays?.length ? med.selectedDays.join(", ") : med.repeat}`}
                 </ComposeText>
               </ComposeListItem.SupportingContent>
               <ComposeListItem.TrailingContent>

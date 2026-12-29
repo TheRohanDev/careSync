@@ -9,6 +9,7 @@ import {
   Vibration,
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as DocumentPicker from "expo-document-picker";
 import {
   Button as ComposeButton,
   Card as ComposeCard,
@@ -32,12 +33,16 @@ import Card from "@/components/Card";
 import DropdownSelect from "@/components/DropdownSelect";
 import SectionHeader from "@/components/SectionHeader";
 import {
-  RINGTONE_OPTIONS,
   RingtoneOption,
   SNOOZE_OPTIONS,
   SnoozeOption,
 } from "@/constants/medications";
 import { checkForUpdates } from "@/utils/checkUpdate";
+import { playAlarmSound } from "@/utils/sound";
+import {
+  isSystemRingtoneAvailable,
+  pickSystemRingtone,
+} from "../../modules/system-ringtone";
 
 type ThemeMode = "system" | "light" | "dark";
 
@@ -70,6 +75,8 @@ type AlarmSettings = {
   vibrateEnabled: boolean;
   snooze: SnoozeOption;
   ringtone: RingtoneOption;
+  customRingtoneUri?: string | null;
+  customRingtoneName?: string | null;
 };
 
 const DEFAULT_SETTINGS: AlarmSettings = {
@@ -78,6 +85,8 @@ const DEFAULT_SETTINGS: AlarmSettings = {
   vibrateEnabled: true,
   snooze: "10 min",
   ringtone: "System default",
+  customRingtoneUri: null,
+  customRingtoneName: null,
 };
 
 export default function SettingsScreen({
@@ -200,22 +209,58 @@ export default function SettingsScreen({
                 {settings.soundEnabled && (
                   <>
                     <HorizontalDivider modifiers={[padding(16, 0, 16, 0)]} />
-                    <DropdownSelect
-                      label="Ringtone"
-                      options={RINGTONE_OPTIONS}
-                      selected={settings.ringtone}
-                      darkMode={darkMode}
-                      onSelect={(v) => updateSettings({ ringtone: v })}
-                      onPreview={(tone) => {
-                        Vibration.vibrate(
-                          tone === "Urgent beep"
-                            ? [0, 120, 80, 120]
-                            : tone === "Alarm tone"
-                              ? 200
-                              : 80,
-                        );
+                    <ComposeListItem modifiers={[fillMaxWidth()]}>
+                      <ComposeListItem.HeadlineContent>
+                        <ComposeText style={{ typography: "titleSmall" }}>
+                          System ringtone
+                        </ComposeText>
+                      </ComposeListItem.HeadlineContent>
+                      <ComposeListItem.SupportingContent>
+                        <ComposeText style={{ typography: "bodySmall" }}>
+                          {settings.customRingtoneName ?? "System default"}
+                        </ComposeText>
+                      </ComposeListItem.SupportingContent>
+                    </ComposeListItem>
+                    <ComposeButton
+                      onClick={async () => {
+                        if (isSystemRingtoneAvailable()) {
+                          const picked = await pickSystemRingtone(
+                            settings.customRingtoneUri,
+                          );
+                          if (picked?.uri) {
+                            updateSettings({
+                              ringtone: picked.title,
+                              customRingtoneUri: picked.uri,
+                              customRingtoneName: picked.title,
+                            });
+                            playAlarmSound(picked.title, false, picked.uri);
+                          }
+                        }
                       }}
-                    />
+                      modifiers={[fillMaxWidth(), padding(16, 4, 16, 8)]}
+                    >
+                      <ComposeText>Select system ringtone</ComposeText>
+                    </ComposeButton>
+                    <ComposeButton
+                      onClick={async () => {
+                        const result = await DocumentPicker.getDocumentAsync({
+                          type: "audio/*",
+                          copyToCacheDirectory: true,
+                        });
+                        if (!result.canceled && result.assets[0]) {
+                          const asset = result.assets[0];
+                          updateSettings({
+                            ringtone: asset.name,
+                            customRingtoneUri: asset.uri,
+                            customRingtoneName: asset.name,
+                          });
+                          playAlarmSound(asset.name, false, asset.uri);
+                        }
+                      }}
+                      modifiers={[fillMaxWidth(), padding(16, 0, 16, 12)]}
+                    >
+                      <ComposeText>Custom</ComposeText>
+                    </ComposeButton>
                   </>
                 )}
               </ComposeColumn>
@@ -247,7 +292,7 @@ export default function SettingsScreen({
             </ComposeButton>
             <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
             <ComposeText style={{ typography: "labelSmall" }}>
-              CareSync · Version 0.5.0
+              CareSync · Version 0.6.0
             </ComposeText>
           </ComposeColumn>
         </Host>
@@ -339,7 +384,7 @@ export default function SettingsScreen({
         ))}
       </Card>
       <Text className="mt-6 text-center text-xs text-muted-foreground">
-        CareSync · Version 0.5.0
+        CareSync · Version 0.6.0
       </Text>
     </ScrollView>
   );

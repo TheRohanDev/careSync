@@ -9,7 +9,9 @@ export const MEDICINE_TYPES = [
 ] as const;
 
 export const DOSAGE_UNITS = ["mg", "ml", "mcg", "IU", "drops"] as const;
-export const REPEAT_OPTIONS = ["Daily", "Every 8h", "Every 12h", "Weekly"] as const;
+export const REPEAT_OPTIONS = ["Daily", "Selected days"] as const;
+export const WEEK_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+export type WeekDay = (typeof WEEK_DAYS)[number];
 export const TIMES_PER_DAY_OPTIONS = [
   "1 time",
   "2 times",
@@ -30,12 +32,6 @@ export const MEAL_OPTIONS = [
   "Anytime",
 ] as const;
 export const SNOOZE_OPTIONS = ["5 min", "10 min", "15 min", "30 min"] as const;
-export const RINGTONE_OPTIONS = [
-  "System default",
-  "Alarm tone",
-  "Gentle chime",
-  "Urgent beep",
-] as const;
 
 export type MedicineType = (typeof MEDICINE_TYPES)[number]["key"];
 export type DosageUnit = (typeof DOSAGE_UNITS)[number];
@@ -44,7 +40,7 @@ export type TimesPerDayOption = (typeof TIMES_PER_DAY_OPTIONS)[number];
 export type GapOption = (typeof GAP_OPTIONS)[number];
 export type MealOption = (typeof MEAL_OPTIONS)[number];
 export type SnoozeOption = (typeof SNOOZE_OPTIONS)[number];
-export type RingtoneOption = (typeof RINGTONE_OPTIONS)[number];
+export type RingtoneOption = string;
 
 export type Medication = {
   id: string;
@@ -55,6 +51,7 @@ export type Medication = {
   timeIso: string;
   timeLabel: string;
   repeat: RepeatOption;
+  selectedDays?: WeekDay[];
   timesPerDay?: TimesPerDayOption;
   gapHours?: GapOption;
   mealTiming?: MealOption;

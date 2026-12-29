@@ -31,6 +31,8 @@ import {
   RepeatOption,
   TIMES_PER_DAY_OPTIONS,
   TimesPerDayOption,
+  WEEK_DAYS,
+  WeekDay,
   computeDoseTimes,
   formatTime,
   parseTimesPerDay,
@@ -64,6 +66,9 @@ export default function MedicationForm({
   const [repeat, setRepeat] = useState<RepeatOption>(
     initialMedication?.repeat ?? "Daily",
   );
+  const [selectedDays, setSelectedDays] = useState<WeekDay[]>(
+    initialMedication?.selectedDays ?? ["Mon", "Wed", "Fri"],
+  );
   const [timesPerDay, setTimesPerDay] = useState<TimesPerDayOption>(
     initialMedication?.timesPerDay ?? "1 time",
   );
@@ -92,6 +97,7 @@ export default function MedicationForm({
       timeIso: selectedDate.toISOString(),
       timeLabel: formatTime(selectedDate),
       repeat,
+      selectedDays: repeat === "Selected days" ? selectedDays : undefined,
       timesPerDay,
       gapHours: showGap ? gapHours : undefined,
       mealTiming,
@@ -169,6 +175,36 @@ export default function MedicationForm({
           darkMode={darkMode}
           onSelect={setRepeat}
         />
+        {repeat === "Selected days" && (
+          <>
+            <ComposeSpacer modifiers={[padding(0, 6, 0, 0)]} />
+            <FlowRow>
+              {WEEK_DAYS.map((day) => {
+                const isSelected = selectedDays.includes(day);
+                return (
+                  <FilterChip
+                    key={day}
+                    selected={isSelected}
+                    onClick={() => {
+                      setSelectedDays((prev) =>
+                        prev.includes(day)
+                          ? prev.length > 1
+                            ? prev.filter((d) => d !== day)
+                            : prev
+                          : [...prev, day],
+                      );
+                    }}
+                    modifiers={[padding(0, 0, 6, 4)]}
+                  >
+                    <FilterChip.Label>
+                      <ComposeText>{day}</ComposeText>
+                    </FilterChip.Label>
+                  </FilterChip>
+                );
+              })}
+            </FlowRow>
+          </>
+        )}
         <HorizontalDivider />
         <DropdownSelect
           label="Times per day"

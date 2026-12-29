@@ -26,8 +26,16 @@ import MedicationForm from "@/components/MedicationForm";
 import ReminderAlertModal from "@/components/ReminderAlertModal";
 import ReminderList from "@/components/ReminderList";
 import WeekStrip from "@/components/WeekStrip";
-import { Medication, formatTime, getTypeIcon } from "@/constants/medications";
+import {
+  Medication,
+  RingtoneOption,
+  WEEK_DAYS,
+  formatTime,
+  getTypeIcon,
+} from "@/constants/medications";
 import { getThemeColors } from "@/constants/theme";
+import { playAlarmSound, stopAlarmSound } from "@/utils/sound";
+import useHardwareBack from "@/hooks/useHardwareBack";
 
 type HomeScreenProps = {
   userName: string;
@@ -49,31 +57,78 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
   const [activeAlert, setActiveAlert] = useState<Medication | null>(null);
   const triggeredRef = useRef<Set<string>>(new Set());
 
+  useEffect(() => () => stopAlarmSound(), []);
+
+  useHardwareBack(() => {
+    if (showTimePicker) {
+      setShowTimePicker(false);
+      return true;
+    }
+    if (showAddForm) {
+      setEditingMed(null);
+      setShowAddForm(false);
+      return true;
+    }
+    return false;
+  });
+
   useEffect(() => {
     const checkDueReminders = () => {
       const now = new Date();
-      const nowKey = `${now.getHours()}:${now.getMinutes()}`;
+      const nowLabel = formatTime(now);
+      const todayDay = WEEK_DAYS[now.getDay()];
       const due = medications.find((m) => {
         if (m.taken) return false;
-        const d = new Date(m.timeIso);
-        const medKey = `${d.getHours()}:${d.getMinutes()}`;
-        const triggerKey = `${m.id}-${now.toDateString()}-${medKey}`;
-        if (medKey === nowKey && !triggeredRef.current.has(triggerKey)) {
+        if (
+          m.repeat === "Selected days" &&
+          m.selectedDays?.length &&
+          !m.selectedDays.includes(todayDay)
+        ) {
+          return false;
+        }
+        const times = m.scheduleTimes?.length ? m.scheduleTimes : [m.timeLabel];
+        if (!times.includes(nowLabel)) return false;
+        const triggerKey = `${m.id}-${now.toDateString()}-${nowLabel}`;
+        if (!triggeredRef.current.has(triggerKey)) {
           triggeredRef.current.add(triggerKey);
           return true;
         }
         return false;
       });
       if (due && !activeAlert) {
-        Vibration.vibrate([0, 250, 150, 250]);
-        setActiveAlert(due);
+        triggerAlarm(due);
       }
     };
     const interval = setInterval(checkDueReminders, 15000);
     return () => clearInterval(interval);
   }, [medications, activeAlert]);
 
+  const triggerAlarm = async (med: Medication) => {
+    let soundEnabled = true;
+    let vibrateEnabled = true;
+    let ringtone: RingtoneOption = "Melody";
+    let customUri: string | null = null;
+    try {
+      const raw = await AsyncStorage.getItem("@caresync/alarm_settings");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed.soundEnabled === "boolean")
+          soundEnabled = parsed.soundEnabled;
+        if (typeof parsed.vibrateEnabled === "boolean")
+          vibrateEnabled = parsed.vibrateEnabled;
+        if (parsed.ringtone) ringtone = parsed.ringtone;
+        if (parsed.customRingtoneUri) customUri = parsed.customRingtoneUri;
+      }
+    } catch {
+      // use defaults
+    }
+    if (soundEnabled) playAlarmSound(ringtone, true, customUri);
+    if (vibrateEnabled) Vibration.vibrate([0, 250, 150, 250]);
+    setActiveAlert(med);
+  };
+
   const handleSnooze = (id: string, minutes: number) => {
+    stopAlarmSound();
     const nextTime = new Date(Date.now() + minutes * 60 * 1000);
     persist(
       medications.map((m) =>
@@ -270,8 +325,7 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
             <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
             <ComposeButton
               onClick={() => {
-                Vibration.vibrate([0, 250, 150, 250]);
-                setActiveAlert(
+                triggerAlarm(
                   medications[0] ?? {
                     id: "demo",
                     name: "Sample Medicine",
@@ -295,10 +349,12 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
           medication={activeAlert}
           darkMode={darkMode}
           onTaken={(id) => {
+            stopAlarmSound();
             if (id !== "demo") toggleTaken(id);
             setActiveAlert(null);
           }}
           onSnooze={(id, minutes) => {
+            stopAlarmSound();
             if (id !== "demo") handleSnooze(id, minutes);
             else setActiveAlert(null);
           }}
