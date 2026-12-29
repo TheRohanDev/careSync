@@ -25,6 +25,7 @@ import { Plus, Trash2 } from "lucide-react-native";
 import MedicationForm from "@/components/MedicationForm";
 import ReminderAlertModal from "@/components/ReminderAlertModal";
 import ReminderList from "@/components/ReminderList";
+import WeekStrip from "@/components/WeekStrip";
 import { Medication, formatTime, getTypeIcon } from "@/constants/medications";
 
 type HomeScreenProps = {
@@ -40,6 +41,10 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
   const [editingMed, setEditingMed] = useState<Medication | null>(null);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
+  const [selectedDayIndex, setSelectedDayIndex] = useState<number>(() => {
+    const day = new Date().getDay();
+    return day === 0 ? 6 : day - 1;
+  });
   const [activeAlert, setActiveAlert] = useState<Medication | null>(null);
   const triggeredRef = useRef<Set<string>>(new Set());
 
@@ -145,60 +150,75 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
           matchContents={{ vertical: true }}
           colorScheme={darkMode ? "dark" : "light"}
         >
-          <ComposeColumn modifiers={[fillMaxWidth(), padding(20, 16, 20, 28)]}>
-            <ComposeText style={{ typography: "labelMedium" }}>
-              {today}
-            </ComposeText>
-            <ComposeSpacer modifiers={[padding(0, 2, 0, 0)]} />
-            <ComposeText style={{ typography: "headlineMedium" }}>
-              {`${greeting}, ${userName}`}
-            </ComposeText>
+          <ComposeColumn modifiers={[fillMaxWidth(), padding(20, 12, 20, 28)]}>
+            {/* Top hero banner card (mockup layout in monochrome) */}
+            <ComposeCard modifiers={[fillMaxWidth()]}>
+              <ComposeColumn
+                modifiers={[fillMaxWidth(), padding(20, 20, 20, 20)]}
+              >
+                <ComposeText style={{ typography: "labelMedium" }}>
+                  {today}
+                </ComposeText>
+                <ComposeSpacer modifiers={[padding(0, 2, 0, 0)]} />
+                <ComposeText style={{ typography: "headlineSmall" }}>
+                  {`${greeting}, ${userName}`}
+                </ComposeText>
+                <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
+                <ComposeText style={{ typography: "labelLarge" }}>
+                  CREATE NEW SCHEDULE
+                </ComposeText>
+                <ComposeSpacer modifiers={[padding(0, 10, 0, 0)]} />
+                <ComposeButton
+                  onClick={() => {
+                    if (showAddForm) setEditingMed(null);
+                    setShowAddForm((prev) => !prev);
+                  }}
+                >
+                  <ComposeRow>
+                    <RNHostView matchContents>
+                      <Plus size={16} color={btnIconColor} />
+                    </RNHostView>
+                    <ComposeSpacer modifiers={[padding(6, 0, 0, 0)]} />
+                    <ComposeText>
+                      {showAddForm ? "Cancel" : "Start"}
+                    </ComposeText>
+                  </ComposeRow>
+                </ComposeButton>
+              </ComposeColumn>
+            </ComposeCard>
 
-            <ComposeSpacer modifiers={[padding(0, 16, 0, 0)]} />
+            <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
+
+            {/* Week day strip (M T W T F S S) */}
+            <RNHostView matchContents>
+              <WeekStrip
+                selectedDayIndex={selectedDayIndex}
+                darkMode={darkMode}
+                onSelectDay={setSelectedDayIndex}
+              />
+            </RNHostView>
+
+            <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
 
             {medications.length > 0 && (
               <>
                 <ComposeCard modifiers={[fillMaxWidth()]}>
                   <ComposeColumn
-                    modifiers={[fillMaxWidth(), padding(16, 16, 16, 16)]}
+                    modifiers={[fillMaxWidth(), padding(16, 14, 16, 14)]}
                   >
                     <ComposeText style={{ typography: "labelMedium" }}>
-                      Today's progress
+                      {`Today's progress · ${takenCount} of ${medications.length} taken`}
                     </ComposeText>
-                    <ComposeSpacer modifiers={[padding(0, 4, 0, 0)]} />
-                    <ComposeText style={{ typography: "titleLarge" }}>
-                      {`${takenCount} of ${medications.length} taken`}
-                    </ComposeText>
-                    <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
+                    <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
                     <LinearProgressIndicator
                       progress={progress}
                       modifiers={[fillMaxWidth()]}
                     />
                   </ComposeColumn>
                 </ComposeCard>
-                <ComposeSpacer modifiers={[padding(0, 16, 0, 0)]} />
+                <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
               </>
             )}
-
-            <ComposeButton
-              onClick={() => {
-                if (showAddForm) {
-                  setEditingMed(null);
-                }
-                setShowAddForm((prev) => !prev);
-              }}
-              modifiers={[fillMaxWidth()]}
-            >
-              <ComposeRow>
-                <RNHostView matchContents>
-                  <Plus size={18} color={btnIconColor} />
-                </RNHostView>
-                <ComposeSpacer modifiers={[padding(6, 0, 0, 0)]} />
-                <ComposeText>
-                  {showAddForm ? "Cancel" : "Add reminder"}
-                </ComposeText>
-              </ComposeRow>
-            </ComposeButton>
 
             {showAddForm && (
               <>
