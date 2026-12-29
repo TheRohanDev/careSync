@@ -27,6 +27,7 @@ import ReminderAlertModal from "@/components/ReminderAlertModal";
 import ReminderList from "@/components/ReminderList";
 import WeekStrip from "@/components/WeekStrip";
 import { Medication, formatTime, getTypeIcon } from "@/constants/medications";
+import { getThemeColors } from "@/constants/theme";
 
 type HomeScreenProps = {
   userName: string;
@@ -140,8 +141,8 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
 
   const takenCount = medications.filter((m) => m.taken).length;
   const progress = medications.length ? takenCount / medications.length : 0;
-  const btnIconColor = darkMode ? "#171717" : "#FFFFFF";
-  const iconColor = darkMode ? "#E5E5E5" : "#262626";
+  const colors = getThemeColors(darkMode);
+  const iconColor = colors.text;
 
   if (Platform.OS === "android") {
     return (
@@ -149,10 +150,17 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
         <Host
           matchContents={{ vertical: true }}
           colorScheme={darkMode ? "dark" : "light"}
+          seedColor={colors.primary}
         >
           <ComposeColumn modifiers={[fillMaxWidth(), padding(20, 12, 20, 28)]}>
-            {/* Top hero banner card (mockup layout in monochrome) */}
-            <ComposeCard modifiers={[fillMaxWidth()]}>
+            {/* Top pastel pink hero banner card matching mockup */}
+            <ComposeCard
+              colors={{
+                containerColor: colors.heroBg,
+                contentColor: colors.heroFg,
+              }}
+              modifiers={[fillMaxWidth()]}
+            >
               <ComposeColumn
                 modifiers={[fillMaxWidth(), padding(20, 20, 20, 20)]}
               >
@@ -169,6 +177,10 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
                 </ComposeText>
                 <ComposeSpacer modifiers={[padding(0, 10, 0, 0)]} />
                 <ComposeButton
+                  colors={{
+                    containerColor: colors.heroButtonBg,
+                    contentColor: colors.heroButtonFg,
+                  }}
                   onClick={() => {
                     if (showAddForm) setEditingMed(null);
                     setShowAddForm((prev) => !prev);
@@ -176,7 +188,7 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
                 >
                   <ComposeRow>
                     <RNHostView matchContents>
-                      <Plus size={16} color={btnIconColor} />
+                      <Plus size={16} color={colors.heroButtonFg} />
                     </RNHostView>
                     <ComposeSpacer modifiers={[padding(6, 0, 0, 0)]} />
                     <ComposeText>

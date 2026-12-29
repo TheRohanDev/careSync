@@ -12,6 +12,7 @@ import {
 } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
 import { AlarmClock, Pill } from "lucide-react-native";
+import { RADIUS, getThemeColors } from "@/constants/theme";
 
 type OnboardingScreenProps = {
   darkMode: boolean;
@@ -27,19 +28,23 @@ export default function OnboardingScreen({
   const trimmedName = name.trim();
   const canContinue = trimmedName.length > 0;
 
-  const fg = darkMode ? "#F5F5F5" : "#171717";
-  const muted = darkMode ? "#A3A3A3" : "#525252";
-  const surface = darkMode ? "#171717" : "#F5F5F5";
+  const colors = getThemeColors(darkMode);
+  const bg = colors.onboardingBg;
+  const fg = colors.text;
+  const muted = colors.muted;
+  const surface = colors.surface;
+  const accent = colors.primary;
 
   if (Platform.OS === "android") {
     return (
       <ScrollView
-        className="flex-1 bg-background"
+        style={{ flex: 1, backgroundColor: bg }}
         contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
       >
         <Host
           matchContents={{ vertical: true }}
           colorScheme={darkMode ? "dark" : "light"}
+          seedColor={accent}
         >
           <ComposeColumn modifiers={[fillMaxWidth(), padding(28, 32, 28, 32)]}>
             <RNHostView matchContents>
@@ -125,7 +130,7 @@ export default function OnboardingScreen({
               >
                 <View style={{ width: 6, height: 6, borderRadius: 99, backgroundColor: muted, marginHorizontal: 4, opacity: 0.4 }} />
                 <View style={{ width: 6, height: 6, borderRadius: 99, backgroundColor: muted, marginHorizontal: 4, opacity: 0.4 }} />
-                <View style={{ width: 18, height: 6, borderRadius: 99, backgroundColor: fg, marginHorizontal: 4 }} />
+                <View style={{ width: 18, height: 6, borderRadius: 99, backgroundColor: accent, marginHorizontal: 4 }} />
               </View>
             </RNHostView>
           </ComposeColumn>

@@ -1,5 +1,6 @@
 import React from "react";
 import { Pressable, Text, View } from "react-native";
+import { RADIUS, SPACING, getThemeColors } from "@/constants/theme";
 
 type WeekStripProps = {
   selectedDayIndex: number;
@@ -29,18 +30,19 @@ export default function WeekStrip({
   onSelectDay,
 }: WeekStripProps) {
   const weekDates = getCurrentWeekDates();
-  const fg = darkMode ? "#F5F5F5" : "#171717";
-  const muted = darkMode ? "#737373" : "#737373";
-  const activeBg = darkMode ? "#F5F5F5" : "#171717";
-  const activeFg = darkMode ? "#0A0A0A" : "#FFFFFF";
+  const colors = getThemeColors(darkMode);
+  const fg = colors.text;
+  const muted = colors.subtle;
+  const activeBg = colors.primary;
+  const activeFg = colors.onPrimary;
 
   return (
     <View
       style={{
         flexDirection: "row",
         justifyContent: "space-between",
-        paddingHorizontal: 16,
-        paddingVertical: 12,
+        paddingHorizontal: SPACING.lg,
+        paddingVertical: SPACING.md,
       }}
     >
       {weekDates.map((date, idx) => {
@@ -65,7 +67,7 @@ export default function WeekStrip({
               style={{
                 width: 34,
                 height: 34,
-                borderRadius: 999,
+                borderRadius: RADIUS.pill,
                 alignItems: "center",
                 justifyContent: "center",
                 backgroundColor: isSelected ? activeBg : "transparent",

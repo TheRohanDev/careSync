@@ -1,6 +1,6 @@
 import { Alert, Linking } from "react-native";
 
-export const APP_VERSION = "0.4.0";
+export const APP_VERSION = "0.5.0";
 const RELEASES_API_URL =
   "https://api.github.com/repos/TheRohanDev/careSync/releases/latest";
 

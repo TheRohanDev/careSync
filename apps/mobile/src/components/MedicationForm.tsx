@@ -20,12 +20,20 @@ import DosageStepper from "@/components/DosageStepper";
 import {
   DOSAGE_UNITS,
   DosageUnit,
+  GAP_OPTIONS,
+  GapOption,
+  MEAL_OPTIONS,
+  MealOption,
   MEDICINE_TYPES,
   Medication,
   MedicineType,
   REPEAT_OPTIONS,
   RepeatOption,
+  TIMES_PER_DAY_OPTIONS,
+  TimesPerDayOption,
+  computeDoseTimes,
   formatTime,
+  parseTimesPerDay,
 } from "@/constants/medications";
 
 type MedicationFormProps = {
@@ -56,10 +64,21 @@ export default function MedicationForm({
   const [repeat, setRepeat] = useState<RepeatOption>(
     initialMedication?.repeat ?? "Daily",
   );
+  const [timesPerDay, setTimesPerDay] = useState<TimesPerDayOption>(
+    initialMedication?.timesPerDay ?? "1 time",
+  );
+  const [gapHours, setGapHours] = useState<GapOption>(
+    initialMedication?.gapHours ?? "8 hrs",
+  );
+  const [mealTiming, setMealTiming] = useState<MealOption>(
+    initialMedication?.mealTiming ?? "After meal",
+  );
   const nativeNameState = useNativeState(initialMedication?.name ?? "");
 
   const iconColor = darkMode ? "#E5E5E5" : "#262626";
   const btnIconColor = darkMode ? "#171717" : "#FFFFFF";
+  const scheduleTimes = computeDoseTimes(selectedDate, timesPerDay, gapHours);
+  const showGap = parseTimesPerDay(timesPerDay) > 1;
 
   const handleSave = () => {
     const trimmed = name.trim();
@@ -73,6 +92,10 @@ export default function MedicationForm({
       timeIso: selectedDate.toISOString(),
       timeLabel: formatTime(selectedDate),
       repeat,
+      timesPerDay,
+      gapHours: showGap ? gapHours : undefined,
+      mealTiming,
+      scheduleTimes,
       taken: initialMedication?.taken ?? false,
     });
   };
@@ -146,6 +169,34 @@ export default function MedicationForm({
           darkMode={darkMode}
           onSelect={setRepeat}
         />
+        <HorizontalDivider />
+        <DropdownSelect
+          label="Times per day"
+          options={TIMES_PER_DAY_OPTIONS}
+          selected={timesPerDay}
+          darkMode={darkMode}
+          onSelect={setTimesPerDay}
+        />
+        {showGap && (
+          <>
+            <HorizontalDivider />
+            <DropdownSelect
+              label="Gap between doses"
+              options={GAP_OPTIONS}
+              selected={gapHours}
+              darkMode={darkMode}
+              onSelect={setGapHours}
+            />
+          </>
+        )}
+        <HorizontalDivider />
+        <DropdownSelect
+          label="Meal timing"
+          options={MEAL_OPTIONS}
+          selected={mealTiming}
+          darkMode={darkMode}
+          onSelect={setMealTiming}
+        />
 
         <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
         <ComposeButton onClick={onOpenTimePicker} modifiers={[fillMaxWidth()]}>
@@ -154,9 +205,21 @@ export default function MedicationForm({
               <Clock size={18} color={btnIconColor} />
             </RNHostView>
             <ComposeSpacer modifiers={[padding(6, 0, 0, 0)]} />
-            <ComposeText>{formatTime(selectedDate)}</ComposeText>
+            <ComposeText>
+              {showGap
+                ? `First dose: ${formatTime(selectedDate)}`
+                : formatTime(selectedDate)}
+            </ComposeText>
           </ComposeRow>
         </ComposeButton>
+        {showGap && (
+          <>
+            <ComposeSpacer modifiers={[padding(0, 6, 0, 0)]} />
+            <ComposeText style={{ typography: "bodySmall" }}>
+              {`Schedule: ${scheduleTimes.join(" · ")}`}
+            </ComposeText>
+          </>
+        )}
 
         <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
         <ComposeButton

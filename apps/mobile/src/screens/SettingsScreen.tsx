@@ -247,7 +247,7 @@ export default function SettingsScreen({
             </ComposeButton>
             <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
             <ComposeText style={{ typography: "labelSmall" }}>
-              CareSync · Version 0.4.0
+              CareSync · Version 0.5.0
             </ComposeText>
           </ComposeColumn>
         </Host>
@@ -339,7 +339,7 @@ export default function SettingsScreen({
         ))}
       </Card>
       <Text className="mt-6 text-center text-xs text-muted-foreground">
-        CareSync · Version 0.4.0
+        CareSync · Version 0.5.0
       </Text>
     </ScrollView>
   );
