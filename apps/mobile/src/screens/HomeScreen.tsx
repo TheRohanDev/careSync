@@ -406,27 +406,31 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
                 </AlertDialog.ConfirmButton>
               </AlertDialog>
             )}
-            <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
-            <ComposeButton
-              onClick={() => {
-                triggerAlarm(
-                  medications[0] ?? {
-                    id: "demo",
-                    name: "Sample Medicine",
-                    dosageAmount: 500,
-                    dosageUnit: "mg",
-                    type: "Tablet",
-                    timeIso: new Date().toISOString(),
-                    timeLabel: formatTime(new Date()),
-                    repeat: "Daily",
-                    taken: false,
-                  },
-                );
-              }}
+            <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+            <ComposeRow
+              horizontalArrangement="center"
               modifiers={[fillMaxWidth()]}
             >
-              <ComposeText>Test reminder</ComposeText>
-            </ComposeButton>
+              <TextButton
+                onClick={() => {
+                  triggerAlarm(
+                    medications[0] ?? {
+                      id: "demo",
+                      name: "Sample Medicine",
+                      dosageAmount: 500,
+                      dosageUnit: "mg",
+                      type: "Tablet",
+                      timeIso: new Date().toISOString(),
+                      timeLabel: formatTime(new Date()),
+                      repeat: "Daily",
+                      taken: false,
+                    },
+                  );
+                }}
+              >
+                <ComposeText>Test reminder</ComposeText>
+              </TextButton>
+            </ComposeRow>
           </ComposeColumn>
         </Host>
         <ReminderAlertModal

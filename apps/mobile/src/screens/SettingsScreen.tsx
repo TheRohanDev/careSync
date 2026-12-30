@@ -279,12 +279,35 @@ export default function SettingsScreen({
                         </ComposeText>
                       </ComposeListItem.SupportingContent>
                     </ComposeListItem>
-                    <ComposeButton
-                      onClick={openSystemRingtoneList}
-                      modifiers={[fillMaxWidth(), padding(16, 4, 16, 8)]}
+                    <ComposeRow
+                      horizontalArrangement="spaceBetween"
+                      verticalAlignment="center"
+                      modifiers={[fillMaxWidth(), padding(16, 4, 16, 12)]}
                     >
-                      <ComposeText>Select system ringtone</ComposeText>
-                    </ComposeButton>
+                      <ComposeButton onClick={openSystemRingtoneList}>
+                        <ComposeText>System</ComposeText>
+                      </ComposeButton>
+                      <ComposeSpacer modifiers={[padding(8, 0, 0, 0)]} />
+                      <ComposeButton
+                        onClick={async () => {
+                          const result = await DocumentPicker.getDocumentAsync({
+                            type: "audio/*",
+                            copyToCacheDirectory: true,
+                          });
+                          if (!result.canceled && result.assets[0]) {
+                            const asset = result.assets[0];
+                            updateSettings({
+                              ringtone: asset.name,
+                              customRingtoneUri: asset.uri,
+                              customRingtoneName: asset.name,
+                            });
+                            playAlarmSound(asset.name, false, asset.uri);
+                          }
+                        }}
+                      >
+                        <ComposeText>Custom</ComposeText>
+                      </ComposeButton>
+                    </ComposeRow>
                     {ringtoneDialogOpen && (
                       <BasicAlertDialog
                         onDismissRequest={() => {
@@ -361,26 +384,6 @@ export default function SettingsScreen({
                         </ComposeCard>
                       </BasicAlertDialog>
                     )}
-                    <ComposeButton
-                      onClick={async () => {
-                        const result = await DocumentPicker.getDocumentAsync({
-                          type: "audio/*",
-                          copyToCacheDirectory: true,
-                        });
-                        if (!result.canceled && result.assets[0]) {
-                          const asset = result.assets[0];
-                          updateSettings({
-                            ringtone: asset.name,
-                            customRingtoneUri: asset.uri,
-                            customRingtoneName: asset.name,
-                          });
-                          playAlarmSound(asset.name, false, asset.uri);
-                        }
-                      }}
-                      modifiers={[fillMaxWidth(), padding(16, 0, 16, 12)]}
-                    >
-                      <ComposeText>Custom</ComposeText>
-                    </ComposeButton>
                   </>
                 )}
               </ComposeColumn>
@@ -430,7 +433,7 @@ export default function SettingsScreen({
             </ComposeButton>
             <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
             <ComposeText style={{ typography: "labelSmall" }}>
-              CareSync · Version 0.6.3
+              CareSync · Version 0.6.4
             </ComposeText>
             {updateDialog && (
               <AlertDialog onDismissRequest={() => setUpdateDialog(null)}>
@@ -556,7 +559,7 @@ export default function SettingsScreen({
         ))}
       </Card>
       <Text className="mt-6 text-center text-xs text-muted-foreground">
-        CareSync · Version 0.6.3
+        CareSync · Version 0.6.4
       </Text>
     </ScrollView>
   );
