@@ -1,6 +1,14 @@
 import React from "react";
-import { Pressable, Text, View } from "react-native";
-import { RADIUS, SPACING, getThemeColors } from "@/constants/theme";
+import {
+  Box,
+  Column as ComposeColumn,
+  Row as ComposeRow,
+  Spacer as ComposeSpacer,
+  Surface,
+  Text as ComposeText,
+} from "@expo/ui/jetpack-compose";
+import { clickable, fillMaxWidth, padding, size } from "@expo/ui/jetpack-compose/modifiers";
+import { getThemeColors } from "@/constants/theme";
 
 type WeekStripProps = {
   selectedDayIndex: number;
@@ -12,7 +20,7 @@ const DAY_LABELS = ["M", "T", "W", "T", "F", "S", "S"];
 
 function getCurrentWeekDates(): Date[] {
   const now = new Date();
-  const day = now.getDay(); // 0 = Sun, 1 = Mon...
+  const day = now.getDay();
   const diffToMonday = day === 0 ? -6 : 1 - day;
   const monday = new Date(now);
   monday.setDate(now.getDate() + diffToMonday);
@@ -31,61 +39,39 @@ export default function WeekStrip({
 }: WeekStripProps) {
   const weekDates = getCurrentWeekDates();
   const colors = getThemeColors(darkMode);
-  const fg = colors.text;
-  const muted = colors.subtle;
-  const activeBg = colors.primary;
-  const activeFg = colors.onPrimary;
 
   return (
-    <View
-      style={{
-        flexDirection: "row",
-        justifyContent: "space-between",
-        paddingHorizontal: SPACING.lg,
-        paddingVertical: SPACING.md,
-      }}
+    <ComposeRow
+      horizontalArrangement="spaceBetween"
+      verticalAlignment="center"
+      modifiers={[fillMaxWidth(), padding(4, 10, 4, 10)]}
     >
       {weekDates.map((date, idx) => {
         const isSelected = idx === selectedDayIndex;
         return (
-          <Pressable
+          <ComposeColumn
             key={date.toISOString()}
-            onPress={() => onSelectDay(idx)}
-            style={{ alignItems: "center", width: 40 }}
+            horizontalAlignment="center"
+            modifiers={[clickable(() => onSelectDay(idx)), padding(2, 0, 2, 0)]}
           >
-            <Text
-              style={{
-                fontSize: 12,
-                color: muted,
-                marginBottom: 6,
-                fontWeight: "500",
-              }}
-            >
+            <ComposeText style={{ typography: "labelSmall" }}>
               {DAY_LABELS[idx]}
-            </Text>
-            <View
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: RADIUS.pill,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: isSelected ? activeBg : "transparent",
-              }}
+            </ComposeText>
+            <ComposeSpacer modifiers={[padding(0, 6, 0, 0)]} />
+            <Surface
+              color={isSelected ? colors.primary : "transparent"}
+              contentColor={isSelected ? colors.onPrimary : colors.text}
+              modifiers={[size(36, 36)]}
             >
-              <Text
-                style={{
-                  fontSize: 14,
-                  fontWeight: "700",
-                  color: isSelected ? activeFg : fg,
-                }}
-              >
-                {date.getDate()}
-              </Text>
-            </View>
-          </Pressable>
+              <Box contentAlignment="center" modifiers={[size(36, 36)]}>
+                <ComposeText style={{ typography: "labelLarge" }}>
+                  {String(date.getDate())}
+                </ComposeText>
+              </Box>
+            </Surface>
+          </ComposeColumn>
         );
       })}
-    </View>
+    </ComposeRow>
   );
 }

@@ -430,7 +430,7 @@ export default function SettingsScreen({
             </ComposeButton>
             <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
             <ComposeText style={{ typography: "labelSmall" }}>
-              CareSync · Version 0.6.2
+              CareSync · Version 0.6.3
             </ComposeText>
             {updateDialog && (
               <AlertDialog onDismissRequest={() => setUpdateDialog(null)}>
@@ -556,7 +556,7 @@ export default function SettingsScreen({
         ))}
       </Card>
       <Text className="mt-6 text-center text-xs text-muted-foreground">
-        CareSync · Version 0.6.2
+        CareSync · Version 0.6.3
       </Text>
     </ScrollView>
   );

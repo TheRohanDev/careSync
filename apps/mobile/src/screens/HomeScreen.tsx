@@ -313,13 +313,11 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
             <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
 
             {/* Week day strip (M T W T F S S) */}
-            <RNHostView matchContents>
-              <WeekStrip
-                selectedDayIndex={selectedDayIndex}
-                darkMode={darkMode}
-                onSelectDay={setSelectedDayIndex}
-              />
-            </RNHostView>
+            <WeekStrip
+              selectedDayIndex={selectedDayIndex}
+              darkMode={darkMode}
+              onSelectDay={setSelectedDayIndex}
+            />
 
             <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
 
