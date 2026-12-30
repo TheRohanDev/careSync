@@ -48,7 +48,7 @@ class AlarmSchedulerModule : Module() {
     }
 
     Function("cancelAlarm") { medId: String ->
-      val context = appContext.reactContext ?: return@Function
+      val context = appContext.reactContext ?: return@Function null
       val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
       val intent = Intent(context, AlarmReceiver::class.java)
       val pendingIntent = PendingIntent.getBroadcast(
@@ -58,10 +58,11 @@ class AlarmSchedulerModule : Module() {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
       )
       alarmManager.cancel(pendingIntent)
+      null
     }
 
     Function("requestIgnoreBatteryOptimizations") {
-      val context = appContext.reactContext ?: return@Function
+      val context = appContext.reactContext ?: return@Function null
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
         val pm = context.getSystemService(Context.POWER_SERVICE) as PowerManager
         if (!pm.isIgnoringBatteryOptimizations(context.packageName)) {
@@ -72,6 +73,7 @@ class AlarmSchedulerModule : Module() {
           context.startActivity(intent)
         }
       }
+      null
     }
   }
 }
