@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import {
+  ActivityIndicator,
   Platform,
   View,
   Text,
@@ -11,26 +12,33 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as DocumentPicker from "expo-document-picker";
 import {
+  BasicAlertDialog,
   Button as ComposeButton,
   Card as ComposeCard,
   Column as ComposeColumn,
   HorizontalDivider,
   Host,
+  IconButton,
   ListItem as ComposeListItem,
+  RadioButton,
+  RNHostView,
+  Row as ComposeRow,
   Spacer as ComposeSpacer,
   Switch as ComposeSwitch,
   Text as ComposeText,
 } from "@expo/ui/jetpack-compose";
-import { fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
+import { clickable, fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
 import {
   Bell,
   ChevronRight,
   HelpCircle,
   LockKeyhole,
   Moon,
+  Play,
 } from "lucide-react-native";
 import Card from "@/components/Card";
 import DropdownSelect from "@/components/DropdownSelect";
+import OptionSlider from "@/components/OptionSlider";
 import SectionHeader from "@/components/SectionHeader";
 import {
   RingtoneOption,
@@ -38,9 +46,11 @@ import {
   SnoozeOption,
 } from "@/constants/medications";
 import { checkForUpdates } from "@/utils/checkUpdate";
-import { playAlarmSound } from "@/utils/sound";
+import { playAlarmSound, stopAlarmSound } from "@/utils/sound";
 import {
+  type SystemRingtoneItem,
   isSystemRingtoneAvailable,
+  listSystemRingtones,
   pickSystemRingtone,
 } from "../../modules/system-ringtone";
 
@@ -95,6 +105,40 @@ export default function SettingsScreen({
   onThemeModeChange,
 }: SettingsScreenProps) {
   const [settings, setSettings] = useState<AlarmSettings>(DEFAULT_SETTINGS);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [ringtoneDialogOpen, setRingtoneDialogOpen] = useState(false);
+  const [systemRingtones, setSystemRingtones] = useState<SystemRingtoneItem[]>(
+    [],
+  );
+
+  const openSystemRingtoneList = async () => {
+    if (!isSystemRingtoneAvailable()) return;
+    const list = await listSystemRingtones();
+    if (list.length > 0) {
+      setSystemRingtones(list);
+      setRingtoneDialogOpen(true);
+    } else {
+      const picked = await pickSystemRingtone(settings.customRingtoneUri);
+      if (picked?.uri) {
+        updateSettings({
+          ringtone: picked.title,
+          customRingtoneUri: picked.uri,
+          customRingtoneName: picked.title,
+        });
+        playAlarmSound(picked.title, false, picked.uri);
+      }
+    }
+  };
+
+  const handleCheckUpdate = async () => {
+    if (checkingUpdate) return;
+    setCheckingUpdate(true);
+    try {
+      await checkForUpdates(true);
+    } finally {
+      setCheckingUpdate(false);
+    }
+  };
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY_ALARM).then((raw) => {
@@ -199,11 +243,10 @@ export default function SettingsScreen({
                   </ComposeListItem.TrailingContent>
                 </ComposeListItem>
                 <HorizontalDivider modifiers={[padding(16, 0, 16, 0)]} />
-                <DropdownSelect
+                <OptionSlider
                   label="Snooze duration"
                   options={SNOOZE_OPTIONS}
                   selected={settings.snooze}
-                  darkMode={darkMode}
                   onSelect={(v) => updateSettings({ snooze: v })}
                 />
                 {settings.soundEnabled && (
@@ -222,25 +265,87 @@ export default function SettingsScreen({
                       </ComposeListItem.SupportingContent>
                     </ComposeListItem>
                     <ComposeButton
-                      onClick={async () => {
-                        if (isSystemRingtoneAvailable()) {
-                          const picked = await pickSystemRingtone(
-                            settings.customRingtoneUri,
-                          );
-                          if (picked?.uri) {
-                            updateSettings({
-                              ringtone: picked.title,
-                              customRingtoneUri: picked.uri,
-                              customRingtoneName: picked.title,
-                            });
-                            playAlarmSound(picked.title, false, picked.uri);
-                          }
-                        }
-                      }}
+                      onClick={openSystemRingtoneList}
                       modifiers={[fillMaxWidth(), padding(16, 4, 16, 8)]}
                     >
                       <ComposeText>Select system ringtone</ComposeText>
                     </ComposeButton>
+                    {ringtoneDialogOpen && (
+                      <BasicAlertDialog
+                        onDismissRequest={() => {
+                          stopAlarmSound();
+                          setRingtoneDialogOpen(false);
+                        }}
+                        properties={{
+                          dismissOnBackPress: true,
+                          dismissOnClickOutside: true,
+                        }}
+                      >
+                        <ComposeCard modifiers={[fillMaxWidth()]}>
+                          <ComposeColumn
+                            modifiers={[fillMaxWidth(), padding(16, 16, 16, 16)]}
+                          >
+                            <ComposeText style={{ typography: "titleMedium" }}>
+                              System ringtones
+                            </ComposeText>
+                            <ComposeSpacer modifiers={[padding(0, 8, 0, 0)]} />
+                            {systemRingtones.slice(0, 12).map((item) => {
+                              const isSelected =
+                                settings.customRingtoneUri === item.uri;
+                              const pickItem = () => {
+                                stopAlarmSound();
+                                updateSettings({
+                                  ringtone: item.title,
+                                  customRingtoneUri: item.uri,
+                                  customRingtoneName: item.title,
+                                });
+                                setRingtoneDialogOpen(false);
+                              };
+                              return (
+                                <ComposeRow
+                                  key={item.uri}
+                                  verticalAlignment="center"
+                                  modifiers={[
+                                    fillMaxWidth(),
+                                    clickable(pickItem),
+                                    padding(0, 2, 0, 2),
+                                  ]}
+                                >
+                                  <RadioButton
+                                    selected={isSelected}
+                                    onClick={pickItem}
+                                  />
+                                  <ComposeSpacer
+                                    modifiers={[padding(4, 0, 0, 0)]}
+                                  />
+                                  <ComposeText
+                                    style={{ typography: "bodyMedium" }}
+                                  >
+                                    {item.title}
+                                  </ComposeText>
+                                  <IconButton
+                                    onClick={() =>
+                                      playAlarmSound(
+                                        item.title,
+                                        false,
+                                        item.uri,
+                                      )
+                                    }
+                                  >
+                                    <RNHostView matchContents>
+                                      <Play
+                                        size={16}
+                                        color={darkMode ? "#F5F5F5" : "#1F1F2E"}
+                                      />
+                                    </RNHostView>
+                                  </IconButton>
+                                </ComposeRow>
+                              );
+                            })}
+                          </ComposeColumn>
+                        </ComposeCard>
+                      </BasicAlertDialog>
+                    )}
                     <ComposeButton
                       onClick={async () => {
                         const result = await DocumentPicker.getDocumentAsync({
@@ -285,14 +390,32 @@ export default function SettingsScreen({
 
             <ComposeSpacer modifiers={[padding(0, 16, 0, 0)]} />
             <ComposeButton
-              onClick={() => checkForUpdates(true)}
+              enabled={!checkingUpdate}
+              onClick={handleCheckUpdate}
               modifiers={[fillMaxWidth()]}
             >
-              <ComposeText>Check for updates</ComposeText>
+              <ComposeRow verticalAlignment="center">
+                {checkingUpdate && (
+                  <>
+                    <RNHostView matchContents>
+                      <ActivityIndicator
+                        size="small"
+                        color={darkMode ? "#171717" : "#FFFFFF"}
+                      />
+                    </RNHostView>
+                    <ComposeSpacer modifiers={[padding(8, 0, 0, 0)]} />
+                  </>
+                )}
+                <ComposeText>
+                  {checkingUpdate
+                    ? "Checking for updates..."
+                    : "Check for updates"}
+                </ComposeText>
+              </ComposeRow>
             </ComposeButton>
             <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
             <ComposeText style={{ typography: "labelSmall" }}>
-              CareSync · Version 0.6.0
+              CareSync · Version 0.6.1
             </ComposeText>
           </ComposeColumn>
         </Host>
@@ -384,7 +507,7 @@ export default function SettingsScreen({
         ))}
       </Card>
       <Text className="mt-6 text-center text-xs text-muted-foreground">
-        CareSync · Version 0.6.0
+        CareSync · Version 0.6.1
       </Text>
     </ScrollView>
   );

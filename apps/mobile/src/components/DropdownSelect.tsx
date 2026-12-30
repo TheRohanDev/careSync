@@ -39,7 +39,9 @@ export default function DropdownSelect<T extends string>({
 
   return (
     <>
-      <ComposeListItem modifiers={[fillMaxWidth()]}>
+      <ComposeListItem
+        modifiers={[fillMaxWidth(), clickable(() => setVisible(true))]}
+      >
         <ComposeListItem.HeadlineContent>
           <ComposeText style={{ typography: "titleSmall" }}>
             {label}

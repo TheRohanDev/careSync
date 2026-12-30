@@ -36,6 +36,10 @@ import {
 import { getThemeColors } from "@/constants/theme";
 import { playAlarmSound, stopAlarmSound } from "@/utils/sound";
 import useHardwareBack from "@/hooks/useHardwareBack";
+import {
+  cancelNativeAlarm,
+  scheduleNativeAlarm,
+} from "../../modules/alarm-scheduler";
 
 type HomeScreenProps = {
   userName: string;
@@ -161,6 +165,30 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
     AsyncStorage.setItem(STORAGE_KEY_MEDS, JSON.stringify(next)).catch(() => {});
   };
 
+  const scheduleMedAlarm = async (med: Medication) => {
+    let ringtoneUri: string | null = null;
+    try {
+      const raw = await AsyncStorage.getItem("@caresync/alarm_settings");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed.customRingtoneUri) ringtoneUri = parsed.customRingtoneUri;
+      }
+    } catch {
+      // use default alarm sound
+    }
+    const target = new Date(med.timeIso);
+    if (target.getTime() <= Date.now()) {
+      target.setDate(target.getDate() + 1);
+    }
+    scheduleNativeAlarm(
+      med.id,
+      med.name,
+      `${med.dosageAmount} ${med.dosageUnit} · ${med.type}`,
+      target.getTime(),
+      ringtoneUri,
+    );
+  };
+
   const handleSave = (med: Medication) => {
     if (editingMed) {
       persist(medications.map((m) => (m.id === med.id ? med : m)));
@@ -168,6 +196,7 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
     } else {
       persist([med, ...medications]);
     }
+    scheduleMedAlarm(med);
     setShowAddForm(false);
   };
 
@@ -177,13 +206,21 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
     setShowAddForm(true);
   };
 
-  const toggleTaken = (id: string) =>
+  const toggleTaken = (id: string) => {
+    const target = medications.find((m) => m.id === id);
+    if (target) {
+      if (!target.taken) cancelNativeAlarm(id);
+      else scheduleMedAlarm({ ...target, taken: false });
+    }
     persist(
       medications.map((m) => (m.id === id ? { ...m, taken: !m.taken } : m)),
     );
+  };
 
-  const deleteMedication = (id: string) =>
+  const deleteMedication = (id: string) => {
+    cancelNativeAlarm(id);
     persist(medications.filter((m) => m.id !== id));
+  };
 
   const hour = new Date().getHours();
   const greeting =

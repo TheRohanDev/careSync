@@ -1,11 +1,17 @@
 import { requireOptionalNativeModule } from "expo";
 
+export type SystemRingtoneItem = {
+  title: string;
+  uri: string;
+};
+
 type RingtonePickResult = {
   uri: string | null;
   title: string;
 } | null;
 
 type SystemRingtoneNative = {
+  listRingtones(): Promise<SystemRingtoneItem[]>;
   pickRingtone(currentUri?: string | null): Promise<RingtonePickResult>;
   playRingtone(uri?: string | null): void;
   stopRingtone(): void;
@@ -15,6 +21,11 @@ const Native = requireOptionalNativeModule<SystemRingtoneNative>("SystemRingtone
 
 export function isSystemRingtoneAvailable(): boolean {
   return Native != null;
+}
+
+export async function listSystemRingtones(): Promise<SystemRingtoneItem[]> {
+  if (!Native) return [];
+  return Native.listRingtones();
 }
 
 export async function pickSystemRingtone(

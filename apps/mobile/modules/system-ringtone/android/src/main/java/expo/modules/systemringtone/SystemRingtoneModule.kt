@@ -19,6 +19,32 @@ class SystemRingtoneModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("SystemRingtone")
 
+    AsyncFunction("listRingtones") { promise: Promise ->
+      val context = appContext.reactContext
+      if (context == null) {
+        promise.resolve(emptyList<Map<String, String>>())
+        return@AsyncFunction
+      }
+      try {
+        val manager = RingtoneManager(context).apply {
+          setType(RingtoneManager.TYPE_ALARM or RingtoneManager.TYPE_RINGTONE)
+        }
+        val cursor = manager.cursor
+        val results = mutableListOf<Map<String, String>>()
+        val seenTitles = mutableSetOf<String>()
+        while (cursor.moveToNext()) {
+          val title = cursor.getString(RingtoneManager.TITLE_COLUMN_INDEX) ?: continue
+          val uri = manager.getRingtoneUri(cursor.position)?.toString() ?: continue
+          if (seenTitles.add(title)) {
+            results.add(mapOf("title" to title, "uri" to uri))
+          }
+        }
+        promise.resolve(results)
+      } catch (e: Exception) {
+        promise.resolve(emptyList<Map<String, String>>())
+      }
+    }
+
     AsyncFunction("pickRingtone") { currentUri: String?, promise: Promise ->
       val activity = appContext.currentActivity
       if (activity == null) {

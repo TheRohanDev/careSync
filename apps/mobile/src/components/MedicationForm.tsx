@@ -17,6 +17,7 @@ import { fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
 import { Clock } from "lucide-react-native";
 import DropdownSelect from "@/components/DropdownSelect";
 import DosageStepper from "@/components/DosageStepper";
+import OptionSlider from "@/components/OptionSlider";
 import {
   DOSAGE_UNITS,
   DosageUnit,
@@ -37,6 +38,8 @@ import {
   formatTime,
   parseTimesPerDay,
 } from "@/constants/medications";
+import { getThemeColors } from "@/constants/theme";
+import { Pressable, Text, View } from "react-native";
 
 type MedicationFormProps = {
   darkMode: boolean;
@@ -177,50 +180,76 @@ export default function MedicationForm({
         />
         {repeat === "Selected days" && (
           <>
-            <ComposeSpacer modifiers={[padding(0, 6, 0, 0)]} />
-            <FlowRow>
-              {WEEK_DAYS.map((day) => {
-                const isSelected = selectedDays.includes(day);
-                return (
-                  <FilterChip
-                    key={day}
-                    selected={isSelected}
-                    onClick={() => {
-                      setSelectedDays((prev) =>
-                        prev.includes(day)
-                          ? prev.length > 1
-                            ? prev.filter((d) => d !== day)
-                            : prev
-                          : [...prev, day],
-                      );
-                    }}
-                    modifiers={[padding(0, 0, 6, 4)]}
-                  >
-                    <FilterChip.Label>
-                      <ComposeText>{day}</ComposeText>
-                    </FilterChip.Label>
-                  </FilterChip>
-                );
-              })}
-            </FlowRow>
+            <ComposeSpacer modifiers={[padding(0, 8, 0, 4)]} />
+            <RNHostView matchContents>
+              <View
+                style={{
+                  flexDirection: "row",
+                  justifyContent: "space-between",
+                  width: "100%",
+                  paddingHorizontal: 16,
+                  paddingVertical: 8,
+                }}
+              >
+                {WEEK_DAYS.map((day) => {
+                  const isSelected = selectedDays.includes(day);
+                  const colors = getThemeColors(darkMode);
+                  return (
+                    <Pressable
+                      key={day}
+                      onPress={() => {
+                        setSelectedDays((prev) =>
+                          prev.includes(day)
+                            ? prev.length > 1
+                              ? prev.filter((d) => d !== day)
+                              : prev
+                            : [...prev, day],
+                        );
+                      }}
+                      accessibilityLabel={day}
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 999,
+                        alignItems: "center",
+                        justifyContent: "center",
+                        backgroundColor: isSelected
+                          ? colors.primary
+                          : "transparent",
+                        borderWidth: 1,
+                        borderColor: isSelected ? colors.primary : colors.subtle,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 13,
+                          fontWeight: "700",
+                          color: isSelected ? colors.onPrimary : colors.text,
+                        }}
+                      >
+                        {day[0]}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </RNHostView>
           </>
         )}
         <HorizontalDivider />
-        <DropdownSelect
+        <OptionSlider
           label="Times per day"
           options={TIMES_PER_DAY_OPTIONS}
           selected={timesPerDay}
-          darkMode={darkMode}
           onSelect={setTimesPerDay}
         />
         {showGap && (
           <>
             <HorizontalDivider />
-            <DropdownSelect
+            <OptionSlider
               label="Gap between doses"
               options={GAP_OPTIONS}
               selected={gapHours}
-              darkMode={darkMode}
               onSelect={setGapHours}
             />
           </>

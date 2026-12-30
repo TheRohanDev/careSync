@@ -25,6 +25,7 @@ import SettingsScreen from "./src/screens/SettingsScreen";
 import { Home, Settings } from "lucide-react-native";
 import useHardwareBack from "./src/hooks/useHardwareBack";
 import { checkForUpdates } from "./src/utils/checkUpdate";
+import { requestIgnoreBatteryOptimizations } from "./modules/alarm-scheduler";
 
 type Screen = "home" | "settings";
 type ThemeMode = "system" | "light" | "dark";
@@ -70,6 +71,7 @@ export default function App() {
           return undefined;
         })
         .catch(() => {});
+      requestIgnoreBatteryOptimizations();
     }
     checkForUpdates(false);
   }, []);
