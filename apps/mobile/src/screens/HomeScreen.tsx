@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import {
+  AlertDialog,
   Button as ComposeButton,
   Card as ComposeCard,
   Column as ComposeColumn,
@@ -18,6 +19,7 @@ import {
   Row as ComposeRow,
   Spacer as ComposeSpacer,
   Text as ComposeText,
+  TextButton,
   TimePickerDialog,
 } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
@@ -52,6 +54,7 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
   const [medications, setMedications] = useState<Medication[]>([]);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingMed, setEditingMed] = useState<Medication | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Medication | null>(null);
   const [showTimePicker, setShowTimePicker] = useState(false);
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date());
   const [selectedDayIndex, setSelectedDayIndex] = useState<number>(() => {
@@ -165,6 +168,14 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
     AsyncStorage.setItem(STORAGE_KEY_MEDS, JSON.stringify(next)).catch(() => {});
   };
 
+  const cancelMedAlarms = (med: Medication) => {
+    cancelNativeAlarm(med.id);
+    const count = med.scheduleTimes?.length ?? 1;
+    for (let i = 0; i < count; i++) {
+      cancelNativeAlarm(`${med.id}_${i}`);
+    }
+  };
+
   const scheduleMedAlarm = async (med: Medication) => {
     let ringtoneUri: string | null = null;
     try {
@@ -176,17 +187,23 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
     } catch {
       // use default alarm sound
     }
-    const target = new Date(med.timeIso);
-    if (target.getTime() <= Date.now()) {
-      target.setDate(target.getDate() + 1);
+    const base = new Date(med.timeIso);
+    const gapMs =
+      med.gapHours ? (parseInt(med.gapHours, 10) || 8) * 60 * 60 * 1000 : 0;
+    const count = med.scheduleTimes?.length ?? 1;
+    for (let i = 0; i < count; i++) {
+      const target = new Date(base.getTime() + i * gapMs);
+      if (target.getTime() <= Date.now()) {
+        target.setDate(target.getDate() + 1);
+      }
+      scheduleNativeAlarm(
+        `${med.id}_${i}`,
+        med.name,
+        `${med.dosageAmount} ${med.dosageUnit} · ${med.type}`,
+        target.getTime(),
+        ringtoneUri,
+      );
     }
-    scheduleNativeAlarm(
-      med.id,
-      med.name,
-      `${med.dosageAmount} ${med.dosageUnit} · ${med.type}`,
-      target.getTime(),
-      ringtoneUri,
-    );
   };
 
   const handleSave = (med: Medication) => {
@@ -209,7 +226,7 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
   const toggleTaken = (id: string) => {
     const target = medications.find((m) => m.id === id);
     if (target) {
-      if (!target.taken) cancelNativeAlarm(id);
+      if (!target.taken) cancelMedAlarms(target);
       else scheduleMedAlarm({ ...target, taken: false });
     }
     persist(
@@ -218,7 +235,9 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
   };
 
   const deleteMedication = (id: string) => {
-    cancelNativeAlarm(id);
+    const target = medications.find((m) => m.id === id);
+    if (target) cancelMedAlarms(target);
+    else cancelNativeAlarm(id);
     persist(medications.filter((m) => m.id !== id));
   };
 
@@ -357,8 +376,38 @@ export default function HomeScreen({ userName, darkMode }: HomeScreenProps) {
               darkMode={darkMode}
               onToggle={toggleTaken}
               onEdit={handleEdit}
-              onDelete={deleteMedication}
+              onDelete={(id) => {
+                const target = medications.find((m) => m.id === id) ?? null;
+                setPendingDelete(target);
+              }}
             />
+            {pendingDelete && (
+              <AlertDialog onDismissRequest={() => setPendingDelete(null)}>
+                <AlertDialog.Title>
+                  <ComposeText>Delete reminder</ComposeText>
+                </AlertDialog.Title>
+                <AlertDialog.Text>
+                  <ComposeText>
+                    {`Are you sure you want to delete "${pendingDelete.name}"?`}
+                  </ComposeText>
+                </AlertDialog.Text>
+                <AlertDialog.DismissButton>
+                  <TextButton onClick={() => setPendingDelete(null)}>
+                    <ComposeText>Cancel</ComposeText>
+                  </TextButton>
+                </AlertDialog.DismissButton>
+                <AlertDialog.ConfirmButton>
+                  <TextButton
+                    onClick={() => {
+                      deleteMedication(pendingDelete.id);
+                      setPendingDelete(null);
+                    }}
+                  >
+                    <ComposeText>Delete</ComposeText>
+                  </TextButton>
+                </AlertDialog.ConfirmButton>
+              </AlertDialog>
+            )}
             <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
             <ComposeButton
               onClick={() => {

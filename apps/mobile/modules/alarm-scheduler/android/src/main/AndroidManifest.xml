@@ -4,5 +4,9 @@
       android:name=".AlarmReceiver"
       android:enabled="true"
       android:exported="false" />
+    <receiver
+      android:name=".AlarmActionReceiver"
+      android:enabled="true"
+      android:exported="false" />
   </application>
 </manifest>

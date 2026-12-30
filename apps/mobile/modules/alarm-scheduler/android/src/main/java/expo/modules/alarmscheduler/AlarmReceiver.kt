@@ -70,6 +70,31 @@ class AlarmReceiver : BroadcastReceiver() {
       PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
     )
 
+    val takenIntent = Intent(context, AlarmActionReceiver::class.java).apply {
+      action = "ACTION_TAKEN"
+      putExtra("medId", medId)
+    }
+    val takenPendingIntent = PendingIntent.getBroadcast(
+      context,
+      medId.hashCode() + 100,
+      takenIntent,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
+    val snoozeIntent = Intent(context, AlarmActionReceiver::class.java).apply {
+      action = "ACTION_SNOOZE"
+      putExtra("medId", medId)
+      putExtra("medName", medName)
+      putExtra("medDosage", medDosage)
+      putExtra("ringtoneUri", ringtoneUriString)
+    }
+    val snoozePendingIntent = PendingIntent.getBroadcast(
+      context,
+      medId.hashCode() + 200,
+      snoozeIntent,
+      PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+    )
+
     val notification = NotificationCompat.Builder(context, CHANNEL_ID)
       .setSmallIcon(android.R.drawable.ic_lock_idle_alarm)
       .setContentTitle(medName)
@@ -83,6 +108,8 @@ class AlarmReceiver : BroadcastReceiver() {
       .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
       .setFullScreenIntent(fullScreenPendingIntent, true)
       .setContentIntent(fullScreenPendingIntent)
+      .addAction(0, "Taken", takenPendingIntent)
+      .addAction(0, "Snooze 10m", snoozePendingIntent)
       .build()
 
     notificationManager.notify(medId.hashCode(), notification)

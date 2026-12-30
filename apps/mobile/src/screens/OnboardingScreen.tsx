@@ -11,8 +11,8 @@ import {
   useNativeState,
 } from "@expo/ui/jetpack-compose";
 import { fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
-import { AlarmClock, Pill } from "lucide-react-native";
-import { RADIUS, getThemeColors } from "@/constants/theme";
+import { AlarmClock } from "lucide-react-native";
+import { getThemeColors } from "@/constants/theme";
 
 type OnboardingScreenProps = {
   darkMode: boolean;
@@ -27,74 +27,56 @@ export default function OnboardingScreen({
   const nativeNameState = useNativeState("");
   const trimmedName = name.trim();
   const canContinue = trimmedName.length > 0;
-
   const colors = getThemeColors(darkMode);
-  const bg = colors.onboardingBg;
-  const fg = colors.text;
-  const muted = colors.muted;
-  const surface = colors.surface;
-  const accent = colors.primary;
 
   if (Platform.OS === "android") {
     return (
       <ScrollView
-        style={{ flex: 1, backgroundColor: bg }}
+        style={{ flex: 1, backgroundColor: colors.onboardingBg }}
         contentContainerStyle={{ flexGrow: 1, justifyContent: "center" }}
       >
         <Host
           matchContents={{ vertical: true }}
           colorScheme={darkMode ? "dark" : "light"}
-          seedColor={accent}
+          seedColor={colors.primary}
         >
-          <ComposeColumn modifiers={[fillMaxWidth(), padding(28, 32, 28, 32)]}>
+          <ComposeColumn
+            horizontalAlignment="center"
+            modifiers={[fillMaxWidth(), padding(28, 32, 28, 32)]}
+          >
             <RNHostView matchContents>
-              <View style={{ alignItems: "center", width: "100%", marginBottom: 28 }}>
-                <View
-                  style={{
-                    width: 120,
-                    height: 120,
-                    borderRadius: 999,
-                    backgroundColor: surface,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <AlarmClock size={52} color={fg} />
-                  <View style={{ position: "absolute", right: 20, bottom: 20 }}>
-                    <Pill size={24} color={muted} />
-                  </View>
-                </View>
+              <View
+                style={{
+                  width: 108,
+                  height: 108,
+                  borderRadius: 999,
+                  backgroundColor: colors.surface,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                <AlarmClock size={48} color={colors.text} />
               </View>
             </RNHostView>
 
-            <RNHostView matchContents>
-              <View style={{ alignItems: "center", width: "100%" }}>
-                <Text
-                  style={{
-                    fontSize: 26,
-                    fontWeight: "700",
-                    color: fg,
-                    textAlign: "center",
-                    lineHeight: 34,
-                  }}
-                >
-                  We take care of{"\n"}your regular medication
-                </Text>
-                <Text
-                  style={{
-                    fontSize: 14,
-                    color: muted,
-                    textAlign: "center",
-                    lineHeight: 20,
-                    marginTop: 12,
-                    marginBottom: 24,
-                  }}
-                >
-                  Keep yourself and loved ones safe and never forget to take
-                  your meds, supplements and vitamins
-                </Text>
-              </View>
-            </RNHostView>
+            <ComposeSpacer modifiers={[padding(0, 28, 0, 0)]} />
+
+            <ComposeText
+              style={{ typography: "headlineMedium", textAlign: "center" }}
+            >
+              We take care of your regular medication
+            </ComposeText>
+
+            <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
+
+            <ComposeText
+              style={{ typography: "bodyMedium", textAlign: "center" }}
+            >
+              Keep yourself and loved ones safe and never forget to take your
+              meds, supplements and vitamins.
+            </ComposeText>
+
+            <ComposeSpacer modifiers={[padding(0, 28, 0, 0)]} />
 
             <OutlinedTextField
               value={nativeNameState}
@@ -118,21 +100,6 @@ export default function OnboardingScreen({
             >
               <ComposeText>Get Started</ComposeText>
             </ComposeButton>
-
-            <RNHostView matchContents>
-              <View
-                style={{
-                  flexDirection: "row",
-                  justifyContent: "center",
-                  marginTop: 24,
-                  width: "100%",
-                }}
-              >
-                <View style={{ width: 6, height: 6, borderRadius: 99, backgroundColor: muted, marginHorizontal: 4, opacity: 0.4 }} />
-                <View style={{ width: 6, height: 6, borderRadius: 99, backgroundColor: muted, marginHorizontal: 4, opacity: 0.4 }} />
-                <View style={{ width: 18, height: 6, borderRadius: 99, backgroundColor: accent, marginHorizontal: 4 }} />
-              </View>
-            </RNHostView>
           </ComposeColumn>
         </Host>
       </ScrollView>
@@ -147,12 +114,12 @@ export default function OnboardingScreen({
             width: 110,
             height: 110,
             borderRadius: 999,
-            backgroundColor: surface,
+            backgroundColor: colors.surface,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <AlarmClock size={48} color={fg} />
+          <AlarmClock size={48} color={colors.text} />
         </View>
       </View>
       <Text className="text-center text-2xl font-bold text-foreground">
@@ -160,7 +127,7 @@ export default function OnboardingScreen({
       </Text>
       <Text className="mt-3 text-center text-sm text-muted-foreground">
         Keep yourself and loved ones safe and never forget to take your meds,
-        supplements and vitamins
+        supplements and vitamins.
       </Text>
       <TextInput
         value={name}

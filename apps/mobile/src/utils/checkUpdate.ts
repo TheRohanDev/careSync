@@ -1,8 +1,14 @@
 import { Alert, Linking } from "react-native";
 
-export const APP_VERSION = "0.6.1";
+export const APP_VERSION = "0.6.2";
 const RELEASES_API_URL =
   "https://api.github.com/repos/TheRohanDev/careSync/releases/latest";
+
+export type UpdateCheckResult = {
+  title: string;
+  message: string;
+  downloadUrl?: string;
+};
 
 type GitHubAsset = {
   name: string;
@@ -36,62 +42,60 @@ function isNewerVersion(latest: string, current: string): boolean {
   return false;
 }
 
-export async function checkForUpdates(manual = false): Promise<void> {
+export async function checkForUpdates(
+  showNativeAlert = false,
+): Promise<UpdateCheckResult | null> {
   try {
     const response = await fetch(RELEASES_API_URL, {
       headers: { Accept: "application/vnd.github+json" },
     });
     if (!response.ok) {
-      if (manual) {
-        Alert.alert(
-          "Update check failed",
-          "Could not reach GitHub Releases. Please try again later.",
-        );
-      }
-      return;
+      return {
+        title: "Update check failed",
+        message: "Could not reach GitHub Releases. Please try again later.",
+      };
     }
 
     const release: GitHubRelease = await response.json();
     const latestTag = release.tag_name;
-    if (!latestTag) {
-      if (manual) {
-        Alert.alert("Up to date", `You are on version ${APP_VERSION}.`);
-      }
-      return;
+    if (!latestTag || !isNewerVersion(latestTag, APP_VERSION)) {
+      return null;
     }
 
-    if (isNewerVersion(latestTag, APP_VERSION)) {
-      const apkAsset = release.assets?.find((asset) =>
-        asset.name.toLowerCase().endsWith(".apk"),
-      );
-      const downloadUrl = apkAsset?.browser_download_url ?? release.html_url;
+    const apkAsset = release.assets?.find((asset) =>
+      asset.name.toLowerCase().endsWith(".apk"),
+    );
+    const downloadUrl = apkAsset?.browser_download_url ?? release.html_url;
 
-      Alert.alert(
-        "Update available",
-        `CareSync ${latestTag} is available (you have ${APP_VERSION}).`,
-        [
-          { text: "Later", style: "cancel" },
-          ...(downloadUrl
-            ? [
-                {
-                  text: "Update now",
-                  onPress: () => {
-                    Linking.openURL(downloadUrl).catch(() => {});
-                  },
-                },
-              ]
-            : []),
-        ],
-      );
-    } else if (manual) {
-      Alert.alert("Up to date", `CareSync ${APP_VERSION} is the latest version.`);
+    const shortNotes = release.body
+      ?.replace(/[#*`]/g, "")
+      .trim()
+      .slice(0, 240);
+    const message = shortNotes
+      ? `CareSync ${latestTag} is available (you have ${APP_VERSION}).\n\n${shortNotes}${release.body && release.body.trim().length > 240 ? "…" : ""}`
+      : `CareSync ${latestTag} is available (you have ${APP_VERSION}).`;
+
+    if (showNativeAlert && downloadUrl) {
+      Alert.alert("Update available", message, [
+        { text: "Later", style: "cancel" },
+        {
+          text: "Update now",
+          onPress: () => {
+            Linking.openURL(downloadUrl).catch(() => {});
+          },
+        },
+      ]);
     }
+
+    return {
+      title: "Update available",
+      message,
+      downloadUrl,
+    };
   } catch {
-    if (manual) {
-      Alert.alert(
-        "Update check failed",
-        "No internet connection. Please try again later.",
-      );
-    }
+    return {
+      title: "Update check failed",
+      message: "No internet connection. Please try again later.",
+    };
   }
 }

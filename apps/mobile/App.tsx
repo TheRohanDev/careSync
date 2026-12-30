@@ -1,5 +1,6 @@
 import React, { useCallback, useState, useEffect } from "react";
 import {
+  Linking,
   PermissionsAndroid,
   Platform,
   Pressable,
@@ -13,18 +14,23 @@ import { StatusBar } from "expo-status-bar";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { useColorScheme as useNativeWindColorScheme } from "nativewind";
 import {
+  AlertDialog,
   Host,
   NavigationBar,
   NavigationBarItem,
   RNHostView,
   Text as ComposeText,
+  TextButton,
 } from "@expo/ui/jetpack-compose";
 import OnboardingScreen from "./src/screens/OnboardingScreen";
 import HomeScreen from "./src/screens/HomeScreen";
 import SettingsScreen from "./src/screens/SettingsScreen";
 import { Home, Settings } from "lucide-react-native";
 import useHardwareBack from "./src/hooks/useHardwareBack";
-import { checkForUpdates } from "./src/utils/checkUpdate";
+import {
+  checkForUpdates,
+  type UpdateCheckResult,
+} from "./src/utils/checkUpdate";
 import { requestIgnoreBatteryOptimizations } from "./modules/alarm-scheduler";
 
 type Screen = "home" | "settings";
@@ -38,6 +44,9 @@ export default function App() {
   const [currentScreen, setCurrentScreen] = useState<Screen>("home");
   const [userName, setUserName] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [startupUpdate, setStartupUpdate] = useState<UpdateCheckResult | null>(
+    null,
+  );
   const systemColorScheme = useColorScheme();
   const { setColorScheme } = useNativeWindColorScheme();
 
@@ -73,7 +82,9 @@ export default function App() {
         .catch(() => {});
       requestIgnoreBatteryOptimizations();
     }
-    checkForUpdates(false);
+    checkForUpdates(false).then((res) => {
+      if (res?.downloadUrl) setStartupUpdate(res);
+    });
   }, []);
 
   useEffect(() => {
@@ -237,6 +248,34 @@ export default function App() {
           {renderScreen()}
         </SafeAreaView>
         {renderBottomTab()}
+        {Platform.OS === "android" && startupUpdate && (
+          <Host matchContents colorScheme={resolvedTheme}>
+            <AlertDialog onDismissRequest={() => setStartupUpdate(null)}>
+              <AlertDialog.Title>
+                <ComposeText>{startupUpdate.title}</ComposeText>
+              </AlertDialog.Title>
+              <AlertDialog.Text>
+                <ComposeText>{startupUpdate.message}</ComposeText>
+              </AlertDialog.Text>
+              <AlertDialog.DismissButton>
+                <TextButton onClick={() => setStartupUpdate(null)}>
+                  <ComposeText>Later</ComposeText>
+                </TextButton>
+              </AlertDialog.DismissButton>
+              <AlertDialog.ConfirmButton>
+                <TextButton
+                  onClick={() => {
+                    const url = startupUpdate.downloadUrl;
+                    setStartupUpdate(null);
+                    if (url) Linking.openURL(url).catch(() => {});
+                  }}
+                >
+                  <ComposeText>Update now</ComposeText>
+                </TextButton>
+              </AlertDialog.ConfirmButton>
+            </AlertDialog>
+          </Host>
+        )}
       </View>
     </SafeAreaProvider>
   );

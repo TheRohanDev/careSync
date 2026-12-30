@@ -12,6 +12,7 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as DocumentPicker from "expo-document-picker";
 import {
+  AlertDialog,
   BasicAlertDialog,
   Button as ComposeButton,
   Card as ComposeCard,
@@ -26,6 +27,7 @@ import {
   Spacer as ComposeSpacer,
   Switch as ComposeSwitch,
   Text as ComposeText,
+  TextButton,
 } from "@expo/ui/jetpack-compose";
 import { clickable, fillMaxWidth, padding } from "@expo/ui/jetpack-compose/modifiers";
 import {
@@ -106,6 +108,11 @@ export default function SettingsScreen({
 }: SettingsScreenProps) {
   const [settings, setSettings] = useState<AlarmSettings>(DEFAULT_SETTINGS);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateDialog, setUpdateDialog] = useState<{
+    title: string;
+    message: string;
+    downloadUrl?: string;
+  } | null>(null);
   const [ringtoneDialogOpen, setRingtoneDialogOpen] = useState(false);
   const [systemRingtones, setSystemRingtones] = useState<SystemRingtoneItem[]>(
     [],
@@ -134,7 +141,15 @@ export default function SettingsScreen({
     if (checkingUpdate) return;
     setCheckingUpdate(true);
     try {
-      await checkForUpdates(true);
+      const result = await checkForUpdates(false);
+      if (result) {
+        setUpdateDialog(result);
+      } else {
+        setUpdateDialog({
+          title: "Up to date",
+          message: "You are already on the latest version of CareSync.",
+        });
+      }
     } finally {
       setCheckingUpdate(false);
     }
@@ -415,8 +430,42 @@ export default function SettingsScreen({
             </ComposeButton>
             <ComposeSpacer modifiers={[padding(0, 12, 0, 0)]} />
             <ComposeText style={{ typography: "labelSmall" }}>
-              CareSync · Version 0.6.1
+              CareSync · Version 0.6.2
             </ComposeText>
+            {updateDialog && (
+              <AlertDialog onDismissRequest={() => setUpdateDialog(null)}>
+                <AlertDialog.Title>
+                  <ComposeText>{updateDialog.title}</ComposeText>
+                </AlertDialog.Title>
+                <AlertDialog.Text>
+                  <ComposeText>{updateDialog.message}</ComposeText>
+                </AlertDialog.Text>
+                <AlertDialog.DismissButton>
+                  <TextButton onClick={() => setUpdateDialog(null)}>
+                    <ComposeText>
+                      {updateDialog.downloadUrl ? "Cancel" : "OK"}
+                    </ComposeText>
+                  </TextButton>
+                </AlertDialog.DismissButton>
+                {updateDialog.downloadUrl && (
+                  <AlertDialog.ConfirmButton>
+                    <TextButton
+                      onClick={() => {
+                        const url = updateDialog.downloadUrl;
+                        setUpdateDialog(null);
+                        if (url) {
+                          import("react-native").then(({ Linking }) =>
+                            Linking.openURL(url).catch(() => {}),
+                          );
+                        }
+                      }}
+                    >
+                      <ComposeText>Update now</ComposeText>
+                    </TextButton>
+                  </AlertDialog.ConfirmButton>
+                )}
+              </AlertDialog>
+            )}
           </ComposeColumn>
         </Host>
       </ScrollView>
@@ -507,7 +556,7 @@ export default function SettingsScreen({
         ))}
       </Card>
       <Text className="mt-6 text-center text-xs text-muted-foreground">
-        CareSync · Version 0.6.1
+        CareSync · Version 0.6.2
       </Text>
     </ScrollView>
   );
